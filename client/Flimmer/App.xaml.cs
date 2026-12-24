@@ -55,6 +55,7 @@ public partial class App : Application
     public static void Quit()
     {
         DownloadManager.Stop();
+        Flimmer.Player.MusicPlayer.Shutdown();
         Tray?.Dispose();
         _ = DiscordRpc.ClearAsync();
         Current.Shutdown();

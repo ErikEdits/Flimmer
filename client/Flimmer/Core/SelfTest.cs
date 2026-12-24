@@ -144,12 +144,142 @@ public static class SelfTest
         Check("series meta stored", OfflineStore.Data.Series.ContainsKey(ep1.SeriesId!));
         Check("folder layout", OfflineStore.Get(ep1.Id)?.FilePath.Contains(Path.Combine("Serien", "One Piece")) == true, OfflineStore.Get(ep1.Id)?.FilePath);
 
+        await MusicOnlineAsync();
+
         // settings sync through the plugin
         AppState.Prefs.StartDelaySeconds = 7;
         AppState.SavePrefs();
         await Task.Delay(1500);
         var remote = await AppState.Api.GetFlimmerUserSettingsAsync();
         Check("prefs synced to plugin", remote.Contains("\"startDelaySeconds\": 7") || remote.Contains("\"StartDelaySeconds\":7") || remote.Contains("\"startDelaySeconds\":7"), remote.Length + " chars");
+    }
+
+    private static async Task<bool> WaitFor(Func<bool> cond, double seconds)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until)
+        {
+            if (cond()) return true;
+            await Task.Delay(100);
+        }
+        return cond();
+    }
+
+    private static string Names() => string.Join(" | ", MusicPlayer.Queue.Select((q, i) => (i == MusicPlayer.Index ? "*" : "") + q.Name));
+
+    private static async Task MusicOnlineAsync()
+    {
+        var api = AppState.Api!;
+        var lib = (await api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == "music");
+        Check("music library", lib != null);
+        if (lib == null) return;
+        var albums = await api.GetMusicAsync(lib.Id, "MusicAlbum");
+        Check("music: albums", albums.Count == 2, string.Join(", ", albums.Select(a => a.Name)));
+        var artists = await api.GetMusicArtistsAsync(lib.Id);
+        Check("music: artists", artists.Count == 2, string.Join(", ", artists.Select(a => a.Name)));
+        var neon = albums.First(a => a.Name == "Neonregen");
+        var spring = albums.First(a => a.Name == "Frühlingsluft");
+        var tracks = await api.GetAlbumTracksAsync(neon.Id);
+        var ft = await api.GetAlbumTracksAsync(spring.Id);
+        Check("music: album tracks in order", tracks.Select(t => t.IndexNumber).SequenceEqual(new int?[] { 1, 2, 3, 4 }), string.Join(", ", tracks.Select(t => t.Name)));
+        var lyr = await api.GetLyricsAsync(tracks[0].Id);
+        Check("music: synced lyrics from server", lyr.Lyrics.Count >= 5 && lyr.Lyrics.All(l => l.Start != null), lyr.Lyrics.Count + " lines");
+        var mix = await api.GetInstantMixAsync(tracks[0].Id);
+        Check("music: instant mix (radio)", mix.Count > 0, mix.Count + " songs");
+        foreach (var t in tracks.Concat(ft)) await api.MarkUnplayedAsync(t.Id);
+
+        AppState.Prefs.MusicVolume = 0; // silent: the test must not be heard
+        await MusicPlayer.PlayAsync(tracks);
+        Check("music: starts", await WaitFor(() => MusicPlayer.Index == 0 && MusicPlayer.Position > 0.5, 20), Names());
+        Check("music: lyrics loaded", await WaitFor(() => MusicPlayer.Lyrics.Count >= 5, 5), MusicPlayer.Lyrics.Count + " lines");
+        MusicPlayer.Seek(6.5);
+        await WaitFor(() => MusicPlayer.Position > 6.6, 5);
+        Check("music: lyric line follows position", MusicPlayer.LyricIndex() == 1, $"line {MusicPlayer.LyricIndex()} at {MusicPlayer.Position:0.0} s");
+        MusicPlayer.Next();
+        Check("music: next song", await WaitFor(() => MusicPlayer.Index == 1 && MusicPlayer.Position > 0.3, 10), Names());
+        MusicPlayer.Seek(MusicPlayer.Duration - 1.5);
+        Check("music: plays on into song 3 (gapless)", await WaitFor(() => MusicPlayer.Index == 2 && MusicPlayer.Position > 0.2, 10), Names());
+
+        MusicPlayer.PlayNext(new[] { ft[0] });
+        Check("music: play next inserts after current", MusicPlayer.Queue[MusicPlayer.Index + 1].Id == ft[0].Id, Names());
+        MusicPlayer.AddToQueue(new[] { ft[1] });
+        Check("music: add to queue appends", MusicPlayer.Queue[^1].Id == ft[1].Id, Names());
+        var count = MusicPlayer.Queue.Count;
+        MusicPlayer.Move(MusicPlayer.Queue.Count - 1, MusicPlayer.Index + 1);
+        Check("music: move", MusicPlayer.Queue[MusicPlayer.Index + 1].Id == ft[1].Id, Names());
+        MusicPlayer.Remove(MusicPlayer.Index + 1);
+        Check("music: remove", MusicPlayer.Queue.Count == count - 1 && MusicPlayer.Queue[MusicPlayer.Index + 1].Id == ft[0].Id, Names());
+        MusicPlayer.Next();
+        Check("music: mpv playlist matches the queue after edits",
+            await WaitFor(() => MusicPlayer.Current?.Id == ft[0].Id && MusicPlayer.MpvGet("path")?.Contains(ft[0].Id) == true, 10),
+            $"{MusicPlayer.Current?.Name} / {MusicPlayer.MpvGet("path")}");
+
+        var before = MusicPlayer.Queue.Select(q => q.Id).OrderBy(x => x).ToList();
+        var cur = MusicPlayer.Current?.Id;
+        MusicPlayer.ToggleShuffle();
+        Check("music: shuffle keeps all songs and the current one", MusicPlayer.Shuffle && MusicPlayer.Current?.Id == cur && MusicPlayer.Queue.Select(q => q.Id).OrderBy(x => x).SequenceEqual(before));
+        MusicPlayer.ToggleShuffle();
+        Check("music: shuffle off", !MusicPlayer.Shuffle && MusicPlayer.Queue.Count == before.Count);
+        MusicPlayer.CycleRepeat();
+        Check("music: repeat all", MusicPlayer.Repeat == RepeatMode.All && MusicPlayer.MpvGet("loop-playlist") == "inf");
+        MusicPlayer.CycleRepeat();
+        Check("music: repeat one", MusicPlayer.Repeat == RepeatMode.One && MusicPlayer.MpvGet("loop-file") == "inf");
+        MusicPlayer.CycleRepeat();
+
+        AppState.Prefs.EqEnabled = true;
+        AppState.Prefs.EqBands = (double[])MusicPlayer.EqPresets[1].bands.Clone();
+        MusicPlayer.ApplyEqualizer();
+        var p0 = MusicPlayer.Position;
+        await Task.Delay(1200);
+        var af = MusicPlayer.MpvGet("af") ?? "";
+        Check("music: equalizer filter active", af.Contains("equalizer") && MusicPlayer.Position > p0 + 0.5, af.Length > 90 ? af[..90] + "…" : af);
+        AppState.Prefs.EqEnabled = false;
+        MusicPlayer.ApplyEqualizer();
+        Check("music: equalizer off", string.IsNullOrEmpty(MusicPlayer.MpvGet("af")) || MusicPlayer.MpvGet("af") == "[]");
+
+        MusicPlayer.SetPaused(true);
+        Check("music: pause", await WaitFor(() => MusicPlayer.Paused, 3));
+        MusicPlayer.Stop();
+        Check("music: stop clears", !MusicPlayer.IsActive && MusicPlayer.Queue.Count == 0);
+        await Task.Delay(2000);
+        var ud = await api.GetUserDataAsync(tracks[1].Id);
+        Check("music: song heard to the end counts on server", ud.Played || ud.PlayCount > 0, $"played {ud.Played}, count {ud.PlayCount}");
+
+        // downloads: one album + one song with lyrics
+        await DownloadManager.EnqueueManyAsync(ft, "original");
+        await DownloadManager.EnqueueAsync(tracks[0], "720p"); // songs ignore the quality
+        await WaitFor(() => !OfflineStore.AllDownloads().Any(d => d.State is DownloadState.Queued or DownloadState.Downloading), 120);
+        foreach (var t in ft.Append(tracks[0]))
+        {
+            var d = OfflineStore.Get(t.Id);
+            Check($"music download {t.Name}", d is { FileAvailable: true, Quality: "original" } && Path.GetExtension(d.FilePath) is ".mp3" or ".flac", d?.FilePath);
+        }
+        var d1 = OfflineStore.Get(ft[0].Id);
+        Check("music: folder layout", d1?.FilePath.Contains(Path.Combine("Musik", "Kirschblüten-Orchester", "Frühlingsluft")) == true, d1?.FilePath);
+        Check("music: album cover stored", OfflineStore.Data.Albums.TryGetValue(spring.Id, out var al) && al.PosterPath != null && File.Exists(al.PosterPath));
+        var lyricsFile = OfflineStore.Get(tracks[0].Id) is { } d0 ? Path.ChangeExtension(d0.FilePath, ".lyrics.json") : "";
+        Check("music: lyrics stored with download", File.Exists(lyricsFile), Path.GetFileName(lyricsFile));
+    }
+
+    private static async Task MusicOfflineAsync()
+    {
+        var albums = Views.MusicUi.OfflineAlbums();
+        Check("music offline: albums from downloads", albums.Count == 2, string.Join(", ", albums.Select(a => a.Name)));
+        var spring = albums.FirstOrDefault(a => a.Name == "Frühlingsluft");
+        if (spring == null) return;
+        var tracks = await MusicPlayer.TracksOfAsync(spring);
+        Check("music offline: album songs", tracks.Count == 3 && tracks[0].IndexNumber == 1, string.Join(", ", tracks.Select(t => t.Name)));
+        AppState.Prefs.MusicVolume = 0;
+        await MusicPlayer.PlayAsync(tracks);
+        Check("music offline: plays local file", await WaitFor(() => MusicPlayer.Position > 0.5, 15) && File.Exists(MusicPlayer.MpvGet("path") ?? ""), MusicPlayer.MpvGet("path"));
+        MusicPlayer.Seek(MusicPlayer.Duration - 1.2);
+        Check("music offline: next song", await WaitFor(() => MusicPlayer.Index == 1, 10), Names());
+        await Task.Delay(500);
+        Check("music offline: heard song waits for sync", OfflineStore.Data.Progress.TryGetValue(tracks[0].Id, out var pr) && pr.Played && pr.Dirty);
+        var song = OfflineStore.AllDownloads().First(d => d.Item.Type == "Audio" && d.Item.HasLyrics == true).Item;
+        await MusicPlayer.PlayAsync(new[] { song });
+        Check("music offline: lyrics from the download", await WaitFor(() => MusicPlayer.Lyrics.Count >= 5, 8), MusicPlayer.Lyrics.Count + " lines");
+        MusicPlayer.Stop();
     }
 
     // ------------------------------------------------------------ phase 2 (test server stopped)
@@ -164,7 +294,7 @@ public static class SelfTest
         Check("offline mode", !AppState.IsOnline);
         OfflineStore.Load(server.Id, user.Id);
         var ep1 = OfflineStore.AllDownloads().First(d => d.Item.IsEpisode && d.Item.IndexNumber == 1).Item;
-        var movie = OfflineStore.AllDownloads().First(d => !d.Item.IsEpisode).Item;
+        var movie = OfflineStore.AllDownloads().First(d => d.Item.Type == "Movie").Item;
 
         var entry = await PlayerLauncher.ResolveAsync(ep1);
         Check("resolves to local file", entry.IsLocal && File.Exists(entry.Url), Path.GetFileName(entry.Url));
@@ -173,6 +303,8 @@ public static class SelfTest
 
         try { await PlayerLauncher.ResolveAsync(new BaseItem { Id = "00000000000000000000000000000000", Name = "x" }); Check("not downloaded → error", false); }
         catch (ApiException) { Check("not downloaded → error", true); }
+
+        await MusicOfflineAsync();
 
         // what the player stores when stopping offline
         var pos = 12 * TimeSpan.TicksPerSecond;
@@ -204,12 +336,18 @@ public static class SelfTest
         Check("nothing pending after sync", OfflineStore.PendingCount == 0, $"{before} → {OfflineStore.PendingCount}");
 
         var ep1 = OfflineStore.AllDownloads().First(d => d.Item.IsEpisode && d.Item.IndexNumber == 1).Item;
-        var movie = OfflineStore.AllDownloads().First(d => !d.Item.IsEpisode).Item;
+        var movie = OfflineStore.AllDownloads().First(d => d.Item.Type == "Movie").Item;
         var ud = await AppState.Api!.GetUserDataAsync(ep1.Id);
         Check("episode progress on server", Math.Abs(ud.PlaybackPositionTicks - 12 * TimeSpan.TicksPerSecond) < TimeSpan.TicksPerSecond, TimeSpan.FromTicks(ud.PlaybackPositionTicks).ToString());
         var md = await AppState.Api.GetUserDataAsync(movie.Id);
         Check("movie watched on server", md.Played);
         Check("movie favourite on server", md.IsFavorite);
+        var song = OfflineStore.AllDownloads().FirstOrDefault(d => d.Item.Type == "Audio" && d.Item.Album == "Frühlingsluft" && d.Item.IndexNumber == 1)?.Item;
+        if (song != null)
+        {
+            var sd = await AppState.Api.GetUserDataAsync(song.Id);
+            Check("song heard offline counts on server", sd.Played || sd.PlayCount > 0, $"played {sd.Played}, count {sd.PlayCount}");
+        }
         foreach (var l in OfflineStore.Data.SyncLog.TakeLast(6)) Out.AppendLine("     log: " + l.Text);
 
         if (AppState.HasPlugin("stats"))

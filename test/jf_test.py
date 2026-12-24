@@ -230,7 +230,7 @@ def init():
     users = req("GET", "/Users", token=token)
     if not any(u["Name"] == c["user"]["name"] for u in users):
         req("POST", "/Users/New", {"Name": c["user"]["name"], "Password": c["user"]["password"]}, token)
-    for name, ctype, sub in (("Filme", "movies", "Filme"), ("Serien", "tvshows", "Serien")):
+    for name, ctype, sub in LIBRARIES:
         req("POST", "/Library/VirtualFolders",
             {"LibraryOptions": {"EnableRealtimeMonitor": False, "PreferredMetadataLanguage": "de", "MetadataCountryCode": "DE"}},
             token, {"name": name, "collectionType": ctype, "paths": os.path.join(MEDIA, sub), "refreshLibrary": "false"})
@@ -239,6 +239,26 @@ def init():
     wait_scan(token)
     print("users admin + tester created, libraries Filme + Serien scanned")
     print("credentials:", CREDS)
+
+
+LIBRARIES = (("Filme", "movies", "Filme"), ("Serien", "tvshows", "Serien"), ("Musik", "music", "Musik"))
+
+
+def add_missing_libraries():
+    """Adds libraries that a newer version of this script knows (e.g. Musik) to an existing test server."""
+    wait_up()
+    token, _ = login("admin")
+    have = {f["Name"] for f in req("GET", "/Library/VirtualFolders", token=token)}
+    added = []
+    for name, ctype, sub in LIBRARIES:
+        if name not in have and os.path.isdir(os.path.join(MEDIA, sub)):
+            req("POST", "/Library/VirtualFolders",
+                {"LibraryOptions": {"EnableRealtimeMonitor": False, "PreferredMetadataLanguage": "de", "MetadataCountryCode": "DE"}},
+                token, {"name": name, "collectionType": ctype, "paths": os.path.join(MEDIA, sub), "refreshLibrary": "false"})
+            added.append(name)
+    req("POST", "/Library/Refresh", token=token)
+    wait_scan(token)
+    print("libraries added:", ", ".join(added) or "none", "- rescan done")
 
 
 def rescan():
@@ -270,5 +290,5 @@ def all_steps():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    {"setup": setup, "init": init, "show": show, "rescan": rescan, "copy": copy_plugin, "start": start,
+    {"setup": setup, "init": init, "show": show, "rescan": rescan, "libraries": add_missing_libraries, "copy": copy_plugin, "start": start,
      "stop": stop, "status": status, "restart": restart, "all": all_steps}[cmd]()

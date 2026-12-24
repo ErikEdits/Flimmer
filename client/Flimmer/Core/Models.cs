@@ -205,6 +205,11 @@ public sealed class BaseItem
     public string? AlbumId { get; set; }
     public List<string>? Artists { get; set; }
     public string? AlbumArtist { get; set; }
+    public string? AlbumPrimaryImageTag { get; set; }
+    public List<NameIdPair>? ArtistItems { get; set; }
+    public List<NameIdPair>? AlbumArtists { get; set; }
+    public bool? HasLyrics { get; set; }
+    public string? ChannelId { get; set; }
     public bool? IsFolder { get; set; }
     public string? MediaType { get; set; }
     public string? LocationType { get; set; }
@@ -252,6 +257,18 @@ public sealed class BaseItem
     [JsonIgnore] public string? BackdropUrl { get; set; }
     [JsonIgnore] public string? Subtitle { get; set; }
     [JsonIgnore] public bool IsDownloaded { get; set; }
+}
+
+public sealed class LyricsDto
+{
+    public List<LyricLine> Lyrics { get; set; } = new();
+}
+
+public sealed class LyricLine
+{
+    public string Text { get; set; } = "";
+    /// <summary>Start in ticks; null for unsynced lyrics.</summary>
+    public long? Start { get; set; }
 }
 
 public sealed class MediaUrl

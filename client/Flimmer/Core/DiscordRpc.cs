@@ -59,6 +59,26 @@ public static class DiscordRpc
         await SendActivityAsync(activity);
     }
 
+    /// <summary>"Listening to" status for music (Discord cannot reach the server, so the Flimmer logo is shown).</summary>
+    public static async Task SetListeningAsync(BaseItem item, double positionSec, double durationSec, bool paused)
+    {
+        if (!AppState.Prefs.DiscordPresence || ClientId == null) return;
+        var artist = string.Join(", ", item.Artists ?? new());
+        var activity = new Dictionary<string, object?>
+        {
+            ["type"] = 2, // Listening
+            ["details"] = Trim(item.Name),
+            ["state"] = Trim(paused ? Loc.T("Discord.Paused") + " · " + artist : artist.Length > 0 ? artist : item.Album ?? "Flimmer"),
+            ["assets"] = new Dictionary<string, object?> { ["large_image"] = "flimmer", ["large_text"] = Trim(item.Album ?? item.Name) },
+        };
+        if (!paused && durationSec > 0)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            activity["timestamps"] = new Dictionary<string, long> { ["start"] = now - (long)positionSec, ["end"] = now + (long)(durationSec - positionSec) };
+        }
+        await SendActivityAsync(activity);
+    }
+
     public static Task ClearAsync() => ClientId == null ? Task.CompletedTask : SendActivityAsync(null);
 
     private static string Trim(string s) => s.Length <= 2 ? s + "  " : s.Length > 120 ? s[..120] : s;

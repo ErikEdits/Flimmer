@@ -83,6 +83,8 @@ public sealed class OfflineData
 {
     public Dictionary<string, DownloadEntry> Downloads { get; set; } = new();
     public Dictionary<string, OfflineSeries> Series { get; set; } = new();
+    /// <summary>Album metadata of downloaded songs (key: album id).</summary>
+    public Dictionary<string, OfflineSeries> Albums { get; set; } = new();
     public Dictionary<string, LocalProgress> Progress { get; set; } = new();
     public List<OfflineSession> Sessions { get; set; } = new();
     public Dictionary<string, PendingUserData> PendingUserData { get; set; } = new();

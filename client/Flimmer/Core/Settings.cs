@@ -93,6 +93,13 @@ public sealed class UserPrefs
     public bool DownloadAllAudio { get; set; } = true;
     public bool DownloadSubtitles { get; set; } = true;
 
+    // Music
+    public int MusicVolume { get; set; } = 80;
+    public bool MusicGapless { get; set; } = true;
+    public bool MusicAutoRadio { get; set; }                         // keep playing similar songs when the queue ends
+    public bool EqEnabled { get; set; }
+    public double[] EqBands { get; set; } = new double[10];          // dB, 31 Hz … 16 kHz
+
     public static string FileFor(string serverId, string userId) =>
         Path.Combine(Paths.Ensure(Path.Combine(Paths.Root, "users")), $"{serverId}_{userId}.json");
 }

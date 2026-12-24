@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -41,6 +42,8 @@ public static class DownloadManager
         if (source == null) throw new ApiException(Loc.T("Dl.NoMedia"));
 
         quality ??= AppState.Prefs.DownloadQuality;
+        var isAudio = full.Type == "Audio";
+        if (isAudio) quality = "original"; // songs are small, and mpv plays every format
         var ext = quality == "original" ? (Path.GetExtension(source.Path ?? "") is { Length: > 1 } e ? e : "." + (source.Container ?? "mkv").Split(',')[0]) : ".mkv";
         var folder = TargetFolder(full);
         var file = Path.Combine(folder, Sanitize(FileTitle(full)) + ext);
@@ -58,10 +61,31 @@ public static class DownloadManager
             catch (Exception ex) { Log.Warn("series meta: " + ex.Message); }
         }
 
-        var poster = await SaveImageAsync(
+        // Album metadata + cover (shared by all songs of the album) and the song's lyrics
+        if (isAudio && full.AlbumId != null && !OfflineStore.Data.Albums.ContainsKey(full.AlbumId))
+        {
+            try
+            {
+                var album = await api.GetItemAsync(full.AlbumId);
+                var cover = await SaveImageAsync(album.ImageTags.ContainsKey("Primary") ? api.ImageUrl(album.Id, "Primary", album.ImageTags["Primary"], 600) : null, Path.Combine(folder, "cover.jpg"));
+                OfflineStore.Mutate(d => d.Albums[album.Id] = new OfflineSeries { Item = album, PosterPath = cover });
+            }
+            catch (Exception ex) { Log.Warn("album meta: " + ex.Message); }
+        }
+        if (isAudio && full.HasLyrics == true)
+        {
+            try
+            {
+                var lyrics = await api.GetLyricsAsync(full.Id);
+                await File.WriteAllTextAsync(Path.ChangeExtension(file, ".lyrics.json"), JsonSerializer.Serialize(lyrics));
+            }
+            catch (Exception ex) { Log.Warn("lyrics: " + ex.Message); }
+        }
+
+        var poster = isAudio ? (full.AlbumId != null ? OfflineStore.Data.Albums.GetValueOrDefault(full.AlbumId)?.PosterPath : null) : await SaveImageAsync(
             full.ImageTags.ContainsKey("Primary") ? api.ImageUrl(full.Id, "Primary", full.ImageTags["Primary"], 450) : null,
             Path.ChangeExtension(file, ".poster.jpg"));
-        var backdrop = full.BackdropImageTags.Count > 0
+        var backdrop = !isAudio && full.BackdropImageTags.Count > 0
             ? await SaveImageAsync(api.ImageUrl(full.Id, "Backdrop", full.BackdropImageTags[0], null, 1280), Path.ChangeExtension(file, ".backdrop.jpg"))
             : null;
 
@@ -234,7 +258,7 @@ public static class DownloadManager
             if (e.TotalBytes == 0 || !original) e.TotalBytes = have;
             File.Move(part, e.FilePath, true);
 
-            if (AppState.Prefs.DownloadSubtitles) await DownloadSubtitlesAsync(api, e, ct);
+            if (AppState.Prefs.DownloadSubtitles && e.Item.Type != "Audio") await DownloadSubtitlesAsync(api, e, ct);
 
             OfflineStore.Mutate(d => { e.State = DownloadState.Done; e.DoneUtc = DateTime.UtcNow; e.BytesDone = e.TotalBytes; });
             Log.Info($"Download done: {e.Item.Name}");
@@ -317,12 +341,14 @@ public static class DownloadManager
     {
         var root = AppState.Device.DownloadFolder;
         var server = Sanitize(AppState.Server?.Name ?? "Jellyfin");
+        if (item.Type == "Audio")
+            return Paths.Ensure(Path.Combine(root, server, "Musik", Sanitize(item.AlbumArtist ?? item.Artists?.FirstOrDefault() ?? "Unbekannt"), Sanitize(item.Album ?? "Album")));
         if (item.IsEpisode)
             return Paths.Ensure(Path.Combine(root, server, "Serien", Sanitize(item.SeriesName ?? "Serie"), Sanitize(item.SeasonName ?? $"Staffel {item.ParentIndexNumber}")));
         return Paths.Ensure(Path.Combine(root, server, "Filme", Sanitize(item.Name + (item.ProductionYear is int y ? $" ({y})" : ""))));
     }
 
-    private static string FileTitle(BaseItem i) => i.IsEpisode
+    private static string FileTitle(BaseItem i) => i.Type == "Audio" ? $"{i.IndexNumber ?? 0:00} {i.Name}" : i.IsEpisode
         ? $"{i.SeriesName} S{i.ParentIndexNumber:00}E{i.IndexNumber:00} {i.Name}"
         : i.Name + (i.ProductionYear is int y ? $" ({y})" : "");
 

@@ -46,7 +46,14 @@ public partial class DownloadsPage : Page
             copy.Subtitle = $"{n} {Loc.T("Common.Episodes")}";
             items.Add(copy);
         }
-        items.AddRange(done.Where(d => !d.Item.IsEpisode).Select(d => Items.Decorate(d.Item)));
+        // albums of downloaded songs
+        foreach (var album in MusicUi.OfflineAlbums())
+        {
+            var n = done.Count(d => d.Item.Type == "Audio" && d.Item.AlbumId == album.Id);
+            album.Subtitle = string.Format(Loc.T("Music.TrackCount"), n);
+            items.Add(album);
+        }
+        items.AddRange(done.Where(d => !d.Item.IsEpisode && d.Item.Type != "Audio").Select(d => Items.Decorate(d.Item)));
         // episodes whose series metadata is missing
         items.AddRange(done.Where(d => d.Item.IsEpisode && (d.Item.SeriesId == null || !OfflineStore.Data.Series.ContainsKey(d.Item.SeriesId))).Select(d => Items.Decorate(d.Item)));
         LibraryList.ItemsSource = items;

@@ -105,6 +105,7 @@ public static class Items
         {
             if (i.ImageTags.TryGetValue("Primary", out var p)) i.PosterUrl = api.ImageUrl(i.Id, "Primary", p, 480);
             else if (i.IsEpisode && i.SeriesId != null && i.SeriesPrimaryImageTag != null) i.PosterUrl = api.ImageUrl(i.SeriesId, "Primary", i.SeriesPrimaryImageTag, 480);
+            else if (i.AlbumId != null && i.AlbumPrimaryImageTag != null) i.PosterUrl = api.ImageUrl(i.AlbumId, "Primary", i.AlbumPrimaryImageTag, 480);
 
             if (i.IsEpisode && i.ImageTags.TryGetValue("Primary", out var ep)) i.ThumbUrl = api.ImageUrl(i.Id, "Primary", ep, null, 560);
             else if (i.ImageTags.TryGetValue("Thumb", out var th)) i.ThumbUrl = api.ImageUrl(i.Id, "Thumb", th, null, 560);
@@ -121,6 +122,11 @@ public static class Items
             i.PosterUrl = dl.PosterPath;
             i.ThumbUrl = dl.BackdropPath ?? dl.PosterPath;
             i.BackdropUrl = dl.BackdropPath;
+        }
+        else if (OfflineStore.Data.Albums.TryGetValue(i.Id, out var al) || (i.AlbumId != null && OfflineStore.Data.Albums.TryGetValue(i.AlbumId, out al)))
+        {
+            i.PosterUrl = al.PosterPath;
+            i.ThumbUrl = al.PosterPath;
         }
         else if (OfflineStore.Data.Series.TryGetValue(i.Id, out var s))
         {

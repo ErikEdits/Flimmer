@@ -164,6 +164,12 @@ public sealed class SettingsPage : SimplePage
         Choice(dl, Loc.T("Set.Conflict"), D.ConflictMode, new[] { ("ask", Loc.T("Set.ConflictAsk")), ("furthest", Loc.T("Set.ConflictFurthest")) },
             v => { D.ConflictMode = v; SaveDevice(); }, Loc.T("Set.ConflictHint"));
 
+        // Music
+        var mu = Section(Loc.T("Set.Music"));
+        Toggle(mu, Loc.T("Set.MusicGapless"), P.MusicGapless, v => { P.MusicGapless = v; SavePrefs(); }, Loc.T("Set.MusicGaplessHint"));
+        Toggle(mu, Loc.T("Set.MusicAutoRadio"), P.MusicAutoRadio, v => { P.MusicAutoRadio = v; SavePrefs(); }, Loc.T("Set.MusicAutoRadioHint"));
+        Action(mu, Loc.T("Music.Equalizer"), Loc.T("Set.OpenEqualizer"), () => Nav.Go(new NowPlayingPage("eq")));
+
         // Home rows
         var home = Section(Loc.T("Set.Home"));
         BuildHomeRows(home);

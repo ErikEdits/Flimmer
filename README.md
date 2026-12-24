@@ -105,13 +105,16 @@ python -I test\client_selftest.py
 Dieser Test läuft in drei Phasen:
 
 1. **online**: Anmeldung, falsches Passwort, Bibliotheken, Suche, Streamen mit mpv, Fortschrittsmeldung und drei Downloads (2× Original, 1× 720p mit externen Untertiteln).
-2. **offline**: Der Test-Server wird gestoppt. Geprüft werden die lokale Wiedergabe, gespeicherter Fortschritt, „gesehen“ und Favorit.
+   Dazu Musik (stumm): Alben, Interpreten, Songtexte, Radio, Wiedergabe mit lückenlosem Übergang, Warteschlange bearbeiten, Zufall, Wiederholen, Equalizer, Album-Download mit Cover und Songtext.
+2. **offline**: Der Test-Server wird gestoppt. Geprüft werden die lokale Wiedergabe, gespeicherter Fortschritt, „gesehen“ und Favorit, dazu heruntergeladene Musik mit Songtext.
 3. **sync**: Der Server startet wieder. Prüft, ob Fortschritt, „gesehen“, Favorit und Offline-Sitzungen beim Server ankommen und ob der Konflikt-Fall richtig entschieden wird.
 
 Er benutzt das Wegwerf-Profil `test\client-home`.
 
 Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMMER_HOME` gesetzt ist):
-`FLIMMER_DEBUG_PAGE` = `search`, `downloads`, `settings`, `calendar`, `stats`, `admin`, `details:Name`, `play:Name` oder `mini:Name`.
+`FLIMMER_DEBUG_PAGE` = `search`, `downloads`, `settings`, `calendar`, `stats`, `admin`, `music`, `details:Name`, `play:Name`, `mini:Name`, `playmusic:Album` oder `nowplaying:Album|queue/lyrics/eq`.
+
+Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 
 ## Was der Client kann (Stand 0.1.0)
 
@@ -134,6 +137,15 @@ Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMME
   - Warteschlange, Fortsetzen nach Abbruch, Qualitätsstufen, Download „heute Nacht“
   - Speicher-Limit, Bandbreiten-Limit, kein Laden über getaktete Verbindungen
   - nächste Folgen automatisch laden
+- **Musik:**
+  - Musik-Bibliothek mit Alben, Interpreten, Titeln und Genres; Album- und Interpreten-Seiten
+  - Musikleiste unten im Fenster (Mini-Player für Musik), Seite „Läuft gerade“ mit Warteschlange, Songtext und Equalizer
+  - lückenlose Wiedergabe, Warteschlange bearbeiten (als Nächstes, anhängen, verschieben, entfernen), Zufall, Wiederholen
+  - Radio: ähnliche Titel vom Server, wird beim Hören nachgefüllt
+  - Songtexte vom Server, synchron mitlaufend (Klick auf eine Zeile springt dorthin)
+  - 10-Band-Equalizer mit Voreinstellungen, gespeichert mit dem Konto
+  - Alben und Titel herunterladen (mit Cover und Songtext), offline hören, Wiedergaben werden später gemeldet
+  - Windows-Mediensteuerung für Musik und Video: Medientasten, Lautstärke-Anzeige, Sperrbildschirm
 - **Offline und Sync:**
   - Fortschritt, „gesehen“, Favoriten und Bewertungen werden lokal gemerkt und beim Wiederverbinden zum Server übertragen
   - Konflikt: nachfragen oder „weiterer Fortschritt gewinnt“
@@ -146,4 +158,4 @@ Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMME
 
 ## Noch offen
 
-- Musik (Fragen 151–165), Live-TV, Fotos, Bücher, SyncPlay
+- Podcasts, Live-TV, Fotos, Bücher, SyncPlay

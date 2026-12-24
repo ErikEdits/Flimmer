@@ -5,6 +5,7 @@ so the client can test track switching, subtitle styles and chapter skipping.
 Folder names carry real TMDb ids so trailers, calendar and posters have data to return.
 
 Usage:  python -I test/make_media.py          (skips files that already exist)
+        python -I test/make_media.py --music  (only the music library)
         python -I test/make_media.py --force  (rebuild everything)
 """
 import os
@@ -113,8 +114,59 @@ def make(path, label, seconds):
         subprocess.run(cmd, check=True)
 
 
+# Music: (artist, album, year, genre, cover colour, ext, [(track, title, seconds, frequency)])
+# Plain test tones; the names are made up. One track gets an .lrc file with made-up lines for the lyrics view.
+MUSIC = [
+    ("Nachtfalter", "Neonregen", 2024, "Synthpop", "0x5B2A86", "flac", [
+        (1, "Lichter der Stadt", 32, 330), (2, "Regen auf Glas", 28, 392), (3, "Mitternachtszug", 30, 440), (4, "Morgengrau", 26, 494)]),
+    ("Kirschblüten-Orchester", "Frühlingsluft", 2022, "Klassik", "0xC2456E", "mp3", [
+        (1, "Erste Knospe", 30, 262), (2, "Wind im Garten", 27, 294), (3, "Abendrot", 29, 349)]),
+]
+LYRICS = [
+    (2, "Die Lichter gehen an"), (6, "jede Straße summt ein Lied"), (10, "wir laufen durch die Nacht"),
+    (14, "bis der Himmel blau wird"), (18, "Lichter der Stadt"), (22, "leuchten nur für uns"), (26, "(Instrumental)"),
+]
+
+
+def make_music(force):
+    total = 0
+    for artist, album, year, genre, colour, ext, tracks in MUSIC:
+        d = os.path.join(MEDIA, "Musik", artist, f"{album} ({year})")
+        os.makedirs(d, exist_ok=True)
+        cover = os.path.join(d, "folder.jpg")
+        if force or not os.path.exists(cover):
+            vf = (f"drawtext=fontfile='{FONT}':text='{album}':fontsize=54:fontcolor=white:x=(w-tw)/2:y=(h-th)/2-30,"
+                  f"drawtext=fontfile='{FONT}':text='{artist}':fontsize=30:fontcolor=white@0.8:x=(w-tw)/2:y=(h-th)/2+40")
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"color=c={colour}:s=600x600",
+                            "-vf", vf, "-frames:v", "1", cover], check=True)
+        for no, title, seconds, freq in tracks:
+            path = os.path.join(d, f"{no:02d} - {title}.{ext}")
+            if force or not os.path.exists(path):
+                print("making", os.path.relpath(path, MEDIA))
+                codec = ["-c:a", "flac"] if ext == "flac" else ["-c:a", "libmp3lame", "-b:a", "128k", "-id3v2_version", "3"]
+                subprocess.run([
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={seconds}",
+                    "-f", "lavfi", "-i", f"sine=frequency={freq * 1.5}:duration={seconds}",
+                    "-filter_complex", "[0][1]amix=inputs=2,volume=0.5,afade=t=in:d=0.5[a]", "-map", "[a]", "-ac", "2", "-ar", "44100",
+                    *codec,
+                    "-metadata", f"title={title}", "-metadata", f"artist={artist}", "-metadata", f"album_artist={artist}",
+                    "-metadata", f"album={album}", "-metadata", f"track={no}/{len(tracks)}", "-metadata", f"date={year}",
+                    "-metadata", f"genre={genre}", path], check=True)
+            if no == 1 and artist == "Nachtfalter":
+                lrc = os.path.splitext(path)[0] + ".lrc"
+                with open(lrc, "w", encoding="utf-8") as f:
+                    f.write(f"[ti:{title}]\n[ar:{artist}]\n[al:{album}]\n")
+                    f.writelines(f"[00:{t:02d}.00]{line}\n" for t, line in LYRICS)
+            total += os.path.getsize(path)
+    return total
+
+
 def main():
     force = "--force" in sys.argv
+    if "--music" in sys.argv:
+        print(f"music: {make_music(force) / 1e6:.1f} MB")
+        return
     total = 0
     for lib, folder, season, name, label, seconds in ITEMS:
         d = os.path.join(MEDIA, lib, folder, *( [season] if season else [] ))
@@ -124,7 +176,8 @@ def main():
             print("making", os.path.relpath(path, MEDIA))
             make(path, label, seconds)
         total += os.path.getsize(path)
-    print(f"done: {len(ITEMS)} files, {total / 1e6:.1f} MB in {MEDIA}")
+    total += make_music(force)
+    print(f"done: {len(ITEMS)} videos + music, {total / 1e6:.1f} MB in {MEDIA}")
 
 
 if __name__ == "__main__":

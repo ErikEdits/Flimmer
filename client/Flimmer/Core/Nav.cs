@@ -31,10 +31,25 @@ public static class Nav
     {
         switch (item.Type)
         {
+            case "CollectionFolder" or "UserView" when item.CollectionType == "music":
+                Go(new MusicLibraryPage(item));
+                break;
             case "CollectionFolder":
             case "UserView":
             case "Folder":
                 Go(new LibraryPage(item));
+                break;
+            case "MusicAlbum":
+                Go(new AlbumPage(item));
+                break;
+            case "MusicArtist":
+                Go(new ArtistPage(item));
+                break;
+            case "Audio" when item.AlbumId != null:
+                Go(new AlbumPage(new BaseItem { Id = item.AlbumId, Type = "MusicAlbum", Name = item.Album ?? "" }));
+                break;
+            case "Audio":
+                Play(item);
                 break;
             case "Person":
                 Go(new LibraryPage(person: item));
@@ -52,7 +67,13 @@ public static class Nav
     {
         try
         {
-            if (item.Type is "BoxSet" or "MusicAlbum" or "CollectionFolder" or "Person")
+            switch (item.Type)
+            {
+                case "Audio": await Player.MusicPlayer.PlayAsync(new[] { item }); return;
+                case "MusicAlbum": await Player.MusicPlayer.PlayAlbumAsync(item); return;
+                case "MusicArtist": await Player.MusicPlayer.PlayAlbumAsync(item, shuffle: true); return;
+            }
+            if (item.Type is "BoxSet" or "CollectionFolder" or "Person")
             {
                 Open(item);
                 return;

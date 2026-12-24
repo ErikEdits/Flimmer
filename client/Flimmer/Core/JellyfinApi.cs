@@ -370,6 +370,32 @@ public sealed class JellyfinApi : IDisposable
     public string TrickplayTileUrl(string itemId, int width, int index, string mediaSourceId) =>
         $"{BaseUrl}/Videos/{itemId}/Trickplay/{width}/{index}.jpg?mediaSourceId={mediaSourceId}&api_key={Token}";
 
+    // ------------------------------------------------------------ music
+    public const string MusicFields = "PrimaryImageAspectRatio,Genres,ProductionYear,DateCreated,ParentId,ChildCount,MediaSources,UserData";
+
+    public async Task<List<BaseItem>> GetAlbumTracksAsync(string albumId, CancellationToken ct = default) =>
+        (await GetItemsAsync($"parentId={albumId}&includeItemTypes=Audio&recursive=true&sortBy=ParentIndexNumber,IndexNumber,SortName&fields={MusicFields}", ct)).Items;
+
+    public async Task<List<BaseItem>> GetArtistAlbumsAsync(string artistId, CancellationToken ct = default) =>
+        (await GetItemsAsync($"albumArtistIds={artistId}&includeItemTypes=MusicAlbum&recursive=true&sortBy=ProductionYear,SortName&sortOrder=Descending&fields={MusicFields}", ct)).Items;
+
+    public async Task<List<BaseItem>> GetArtistTracksAsync(string artistId, int limit = 300, CancellationToken ct = default) =>
+        (await GetItemsAsync($"artistIds={artistId}&includeItemTypes=Audio&recursive=true&sortBy=Album,ParentIndexNumber,IndexNumber&limit={limit}&fields={MusicFields}", ct)).Items;
+
+    public async Task<List<BaseItem>> GetMusicAsync(string parentId, string type, string sortBy = "SortName", int limit = 500, string? extra = null, CancellationToken ct = default) =>
+        (await GetItemsAsync($"parentId={parentId}&includeItemTypes={type}&recursive=true&sortBy={sortBy}&limit={limit}&fields={MusicFields}{extra}", ct)).Items;
+
+    public async Task<List<BaseItem>> GetMusicArtistsAsync(string parentId, CancellationToken ct = default) =>
+        (await GetAsync<ItemsResult>($"/Artists/AlbumArtists?parentId={parentId}&userId={UserId}&sortBy=SortName&fields=PrimaryImageAspectRatio,Genres", ct)).Items;
+
+    public async Task<List<BaseItem>> GetInstantMixAsync(string itemId, int limit = 50, CancellationToken ct = default) =>
+        (await GetAsync<ItemsResult>($"/Items/{itemId}/InstantMix?userId={UserId}&limit={limit}&fields={MusicFields}", ct)).Items;
+
+    public Task<LyricsDto> GetLyricsAsync(string itemId, CancellationToken ct = default) => GetAsync<LyricsDto>($"/Audio/{itemId}/Lyrics", ct);
+
+    /// <summary>Original audio file as stream (mpv plays every format, so the server never transcodes).</summary>
+    public string AudioStreamUrl(string itemId) => $"{BaseUrl}/Audio/{itemId}/stream?static=true&api_key={Token}";
+
     public string DownloadPath(string itemId) => $"/Items/{itemId}/Download?api_key={Token}";
 
     public string TranscodedDownloadPath(string itemId, string mediaSourceId, int maxHeight, long bitrate) =>

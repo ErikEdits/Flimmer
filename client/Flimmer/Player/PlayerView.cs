@@ -284,6 +284,7 @@ public sealed class PlayerView : Grid
             _mpv.Set("pause", false);
         }
         _ = ReportStartAsync();
+        MediaControls.Show("video", Current, !_paused);
     }
 
     private sealed record Track(long Id, string Type, string? Lang, string? Title, bool Selected, bool Forced, bool Default, bool External, string? Codec);
@@ -567,6 +568,7 @@ public sealed class PlayerView : Grid
 
     private void OnPauseChanged()
     {
+        MediaControls.SetPlaying(!_paused, "video");
         _ui.PlayPause.Content = _paused ? "\uE768" : "\uE769";
         if (_win.TaskbarItemInfo?.ThumbButtonInfos.Count == 3)
         {
@@ -1158,6 +1160,7 @@ public sealed class PlayerView : Grid
         Power.KeepAwake(false);
         _ = ReportStopAsync();          // uses the last known position, not mpv
         _ = DiscordRpc.ClearAsync();
+        MediaControls.Clear("video");
         try { _mpv?.Command("stop"); } catch { }
         _mpv?.Dispose();                // before the video surface goes away
         _mpv = null;

@@ -42,6 +42,29 @@ public static class ItemContextMenu
             m.Items.Add(mi);
         }
         var online = AppState.IsOnline;
+        if (item.Type is "Audio" or "MusicAlbum" or "MusicArtist")
+        {
+            Add(Loc.T("Details.Play"), () => Nav.Play(item));
+            Add(Loc.T("Music.PlayNext"), async () => Player.MusicPlayer.PlayNext(await Player.MusicPlayer.TracksOfAsync(item)));
+            Add(Loc.T("Music.AddToQueue"), async () => Player.MusicPlayer.AddToQueue(await Player.MusicPlayer.TracksOfAsync(item)));
+            Add(Loc.T("Music.StartRadio"), async () => await Player.MusicPlayer.PlayRadioAsync(item), online);
+            if (item.Type == "Audio" && item.AlbumId != null)
+                Add(Loc.T("Music.GoToAlbum"), () => Nav.Go(new AlbumPage(new BaseItem { Id = item.AlbumId, Type = "MusicAlbum", Name = item.Album ?? "" })));
+            m.Items.Add(new Separator());
+            Add(item.UserData?.IsFavorite == true ? Loc.T("Menu.Unfavorite") : Loc.T("Menu.Favorite"), async () =>
+            {
+                await ItemActions.ToggleFavoriteAsync(item);
+                changed?.Invoke();
+            });
+            if (item.Type != "MusicArtist")
+            {
+                if (item.Type == "Audio" && OfflineStore.Get(item.Id) != null)
+                    Add(Loc.T("Menu.RemoveDownload"), () => { DownloadManager.Remove(item.Id); changed?.Invoke(); });
+                else
+                    Add(Loc.T("Menu.Download"), async () => await ItemActions.DownloadAsync(item), online);
+            }
+            return m;
+        }
         if (item.IsPlayable || item.IsSeries)
         {
             Add(Loc.T("Details.Play"), () => Nav.Play(item));
@@ -119,6 +142,18 @@ public static class ItemActions
         List<BaseItem> targets;
         if (item.IsSeries) targets = await api.GetEpisodesAsync(item.Id);
         else if (item.Type == "Season") targets = await api.GetEpisodesAsync(item.SeriesId ?? item.ParentId ?? "", item.Id);
+        else if (item.Type == "MusicAlbum")
+        {
+            // songs: always the original file, no quality question
+            targets = (await api.GetAlbumTracksAsync(item.Id)).Where(t => OfflineStore.Get(t.Id) == null).ToList();
+            await DownloadManager.EnqueueManyAsync(targets, "original");
+            return;
+        }
+        else if (item.Type == "Audio")
+        {
+            await DownloadManager.EnqueueAsync(item, "original");
+            return;
+        }
         else targets = new() { item };
         targets = targets.Where(t => t.LocationType != "Virtual").ToList();
         if (targets.Count > 1) what += $" ({targets.Count} {Loc.T("Common.Episodes")})";

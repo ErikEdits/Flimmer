@@ -76,6 +76,7 @@ public static class PlayerLauncher
         }
 
         _current?.Close();
+        MusicPlayer.Pause(); // one thing at a time: a video pauses the music
         var view = new PlayerView(queue, start);
         _current = view;
         view.Closed += () => { if (_current == view) _current = null; };

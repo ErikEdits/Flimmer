@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Flimmer.Core;
 using Flimmer.Views;
@@ -13,6 +14,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Nav.Frame = ContentFrame;
+        MusicBarHost.Content = new NowPlayingBar();
+        SourceInitialized += (_, _) => MediaControls.Init(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         Width = AppState.Device.WindowWidth;
         Height = AppState.Device.WindowHeight;
         if (AppState.Device.WindowMaximized) WindowState = WindowState.Maximized;
@@ -50,6 +53,14 @@ public partial class MainWindow : Window
             if (PlayerLayer.Visibility == Visibility.Visible && PlayerLayer.Children.Count > 0 && PlayerLayer.Children[0] is TrailerView tv && e.Key == Key.Escape)
             {
                 tv.Close();
+                e.Handled = true;
+                return;
+            }
+            // space pauses music when no text box has the focus
+            if (e.Key == Key.Space && Player.MusicPlayer.IsActive && PlayerLayer.Visibility != Visibility.Visible
+                && e.OriginalSource is not TextBox and not PasswordBox and not ButtonBase)
+            {
+                Player.MusicPlayer.TogglePause();
                 e.Handled = true;
                 return;
             }
@@ -160,6 +171,26 @@ public partial class MainWindow : Window
                 case "admin": Nav.Go(new AdminPage()); break;
                 case "details": if (await FindAsync() is { } d) Nav.Open(d); break;
                 case "play": if (await FindAsync() is { } p) await Player.PlayerLauncher.PlayAsync(p); break;
+                case "music":
+                    if (AppState.Api != null && (await AppState.Api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == "music") is { } mv) Nav.Go(new MusicLibraryPage(mv));
+                    else Nav.Go(new MusicLibraryPage(null));
+                    break;
+                case "playmusic": // playmusic:Album → plays the album and opens it
+                    if (await FindAsync() is { } al)
+                    {
+                        Nav.Open(al);
+                        await Player.MusicPlayer.PlayAlbumAsync(al);
+                    }
+                    break;
+                case "nowplaying": // nowplaying:Album|tab
+                    var parts = arg.Split('|');
+                    arg = parts[0];
+                    if (await FindAsync() is { } np)
+                    {
+                        await Player.MusicPlayer.PlayAlbumAsync(np);
+                        Nav.Go(new NowPlayingPage(parts.Length > 1 ? parts[1] : "queue"));
+                    }
+                    break;
                 case "mini":
                     if (await FindAsync() is { } m)
                     {
@@ -226,7 +257,7 @@ public partial class MainWindow : Window
             };
             var rb = new RadioButton { Style = (Style)FindResource("Nav"), GroupName = "nav", Content = NavContent(icon, v.Name), Tag = v.Id };
             var view = v;
-            rb.Click += (_, _) => Nav.Go(new LibraryPage(view));
+            rb.Click += (_, _) => Nav.Go(view.CollectionType == "music" ? new MusicLibraryPage(view) : new LibraryPage(view));
             LibraryNav.Children.Add(rb);
         }
         SyncNavSelection();
@@ -251,6 +282,9 @@ public partial class MainWindow : Window
             case CalendarPage: NavCalendar.IsChecked = true; break;
             case StatsPage: NavStats.IsChecked = true; break;
             case AdminPage: NavAdmin.IsChecked = true; break;
+            case MusicLibraryPage mp:
+                foreach (RadioButton rb in LibraryNav.Children.OfType<RadioButton>()) rb.IsChecked = (rb.Tag as string) == mp.ViewId;
+                break;
             case LibraryPage lp:
                 if (lp.Mode == "favorites") NavFavorites.IsChecked = true;
                 else if (lp.Mode == "history") NavHistory.IsChecked = true;

@@ -76,7 +76,8 @@ public partial class HomePage : Page
         AddRow(Loc.T("Home.Resume"), items.Where(i => i.HasProgress).ToList(), wide: true);
         var series = OfflineStore.Data.Series.Values.Select(s => Items.Decorate(s.Item)).ToList();
         AddRow(Loc.T("Home.OfflineSeries"), series, wide: false);
-        AddRow(Loc.T("Home.OfflineMovies"), items.Where(i => !i.IsEpisode).ToList(), wide: false);
+        AddRow(Loc.T("Home.OfflineMovies"), items.Where(i => !i.IsEpisode && i.Type != "Audio").ToList(), wide: false);
+        AddRow(Loc.T("Music.OfflineAlbums"), MusicUi.OfflineAlbums(), wide: false);
         if (downloads.Count == 0)
         {
             EmptyText.Text = Loc.T("Home.OfflineEmpty");
