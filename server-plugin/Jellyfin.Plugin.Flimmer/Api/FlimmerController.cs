@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Net.Mime;
 using System.Reflection;
 using System.Text;
@@ -51,6 +52,7 @@ public class FlimmerController : ControllerBase
     private readonly TmdbService _tmdb;
     private readonly FlimmerStore _store;
     private readonly ChatService _chat;
+    private readonly TrailerDownloads _trailerFiles;
     private readonly ISessionManager _sessionManager;
     private readonly ISyncPlayManager _syncPlayManager;
     private readonly ILogger<FlimmerController> _logger;
@@ -63,6 +65,7 @@ public class FlimmerController : ControllerBase
     /// <param name="tmdb">TMDb service.</param>
     /// <param name="store">Plugin file store.</param>
     /// <param name="chat">SyncPlay chat store.</param>
+    /// <param name="trailerFiles">Trailers downloaded to the server.</param>
     /// <param name="sessionManager">Session manager.</param>
     /// <param name="syncPlayManager">SyncPlay manager.</param>
     /// <param name="logger">Logger.</param>
@@ -74,6 +77,7 @@ public class FlimmerController : ControllerBase
         TmdbService tmdb,
         FlimmerStore store,
         ChatService chat,
+        TrailerDownloads trailerFiles,
         ISessionManager sessionManager,
         ISyncPlayManager syncPlayManager,
         ILogger<FlimmerController> logger)
@@ -85,6 +89,7 @@ public class FlimmerController : ControllerBase
         _tmdb = tmdb;
         _store = store;
         _chat = chat;
+        _trailerFiles = trailerFiles;
         _sessionManager = sessionManager;
         _syncPlayManager = syncPlayManager;
         _logger = logger;
@@ -103,6 +108,10 @@ public class FlimmerController : ControllerBase
         if (c.EnableTrailers)
         {
             features.Add("trailers");
+            if (TrailerDownloads.Enabled)
+            {
+                features.Add("trailerFiles");
+            }
         }
 
         if (c.EnableCalendar)
@@ -207,8 +216,146 @@ public class FlimmerController : ControllerBase
             return NotFound(new { error = "Item not found." });
         }
 
-        var trailers = await _tmdb.GetTrailersAsync(item, ct).ConfigureAwait(false);
+        var trailers = (await _tmdb.GetTrailersAsync(item, ct).ConfigureAwait(false)).ToList();
+        var (root, _) = TmdbService.RootOf(item);
+        if (TrailerDownloads.Enabled && root is not null && _trailerFiles.File(root.Id) is not null)
+        {
+            // the copy on the server comes first; "Url" is a path on this server (needs the normal Authorization header)
+            var info = _trailerFiles.Info(root.Id);
+            trailers.Insert(0, new TrailerDto(info?.Name ?? "Trailer", "Server", info?.Key ?? string.Empty, SignedTrailerPath(root.Id), "Trailer", true, null));
+        }
+
         return Json(trailers);
+    }
+
+    private static readonly byte[] TrailerSecret = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
+    private static string TrailerSignature(Guid rootId, long exp)
+    {
+        var mac = System.Security.Cryptography.HMACSHA256.HashData(TrailerSecret, Encoding.UTF8.GetBytes($"{rootId:N}|{exp}"));
+        return Convert.ToHexString(mac).ToLowerInvariant();
+    }
+
+    /// <summary>A link to the stored trailer that works without login for 6 hours (for players that cannot send headers).</summary>
+    private static string SignedTrailerPath(Guid rootId)
+    {
+        var exp = DateTimeOffset.UtcNow.AddHours(6).ToUnixTimeSeconds();
+        return $"/Flimmer/Trailers/{rootId:N}/Play?exp={exp}&sig={TrailerSignature(rootId, exp)}";
+    }
+
+    /// <summary>Plays a stored trailer through a signed link from the trailer list.</summary>
+    /// <param name="rootId">Movie or series id.</param>
+    /// <param name="exp">Expiry (Unix seconds).</param>
+    /// <param name="sig">Signature.</param>
+    /// <returns>The MP4 file (supports range requests).</returns>
+    [HttpGet("Trailers/{rootId}/Play")]
+    [AllowAnonymous]
+    [Produces("video/mp4")]
+    public ActionResult PlayTrailer([FromRoute] Guid rootId, [FromQuery] long exp, [FromQuery] string? sig)
+    {
+        if (!Config.EnableTrailers || exp < DateTimeOffset.UtcNow.ToUnixTimeSeconds() || sig is null
+            || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(sig), Encoding.ASCII.GetBytes(TrailerSignature(rootId, exp))))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var file = _trailerFiles.File(rootId);
+        return file is null ? NotFound() : PhysicalFile(file, "video/mp4", enableRangeProcessing: true);
+    }
+
+    /// <summary>The trailer file stored on the server for a movie or series (when trailers are downloaded).</summary>
+    /// <param name="itemId">Movie, series, season or episode id.</param>
+    /// <returns>The MP4 file (supports range requests).</returns>
+    [HttpGet("Trailers/{itemId}/File")]
+    [Produces("video/mp4")]
+    public ActionResult GetTrailerFile([FromRoute] Guid itemId)
+    {
+        if (!Config.EnableTrailers)
+        {
+            return FeatureDisabled("trailers");
+        }
+
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var item = _libraryManager.GetItemById<BaseItem>(itemId, user);
+        var (root, _) = item is null ? (null, false) : TmdbService.RootOf(item);
+        var file = root is null ? null : _trailerFiles.File(root.Id);
+        if (file is null)
+        {
+            return NotFound(new { error = "No trailer on the server." });
+        }
+
+        return PhysicalFile(file, "video/mp4", enableRangeProcessing: true);
+    }
+
+    /// <summary>State of the trailer downloads (admin page).</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Mode, yt-dlp version, count, size, folder and the latest problems.</returns>
+    [HttpGet("Trailers/Status")]
+    [Authorize(Policy = "RequiresElevation")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public async Task<ActionResult> GetTrailerStatus(CancellationToken ct)
+    {
+        var (count, bytes) = _trailerFiles.Stats();
+        var problems = Directory.EnumerateDirectories(_trailerFiles.Folder)
+            .Select(d => Guid.TryParseExact(Path.GetFileName(d), "N", out var id) ? _trailerFiles.Info(id) : null)
+            .Where(i => i?.Failed is not null)
+            .OrderByDescending(i => i!.CheckedUtc)
+            .Take(5)
+            .Select(i => new { title = i!.Title, error = i.Failed });
+        return Json(new
+        {
+            mode = Config.TrailerMode,
+            ytDlp = await _trailerFiles.YtDlpVersionAsync(ct).ConfigureAwait(false),
+            ytDlpPath = _trailerFiles.YtDlp(),
+            deno = await _trailerFiles.DenoVersionAsync(ct).ConfigureAwait(false),
+            installing = _trailerFiles.Installing,
+            installError = _trailerFiles.InstallError,
+            count,
+            bytes,
+            folder = _trailerFiles.Folder,
+            problems,
+        });
+    }
+
+    /// <summary>Starts downloading the official yt-dlp and deno into the plugin folder (admin button); progress via Trailers/Status.</summary>
+    /// <returns>202 when started, 409 when a download is already running.</returns>
+    [HttpPost("Trailers/YtDlp")]
+    [Authorize(Policy = "RequiresElevation")]
+    public ActionResult InstallYtDlp()
+    {
+        return _trailerFiles.StartInstall() ? Accepted() : Conflict(new { error = "Download already running." });
+    }
+
+    /// <summary>Loads the trailer of one title right away (admin, for testing).</summary>
+    /// <param name="itemId">Movie or series id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Whether a trailer is there now, plus the stored info.</returns>
+    [HttpPost("Trailers/{itemId}/Download")]
+    [Authorize(Policy = "RequiresElevation")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public async Task<ActionResult> DownloadTrailerNow([FromRoute] Guid itemId, CancellationToken ct)
+    {
+        if (!TrailerDownloads.Enabled)
+        {
+            return BadRequest(new { error = "Trailer mode is not \"download\"." });
+        }
+
+        var item = _libraryManager.GetItemById(itemId);
+        var (root, _) = item is null ? (null, false) : TmdbService.RootOf(item);
+        if (root is null)
+        {
+            return NotFound(new { error = "Item not found." });
+        }
+
+        // not tied to the request: a closed browser tab must not cut the download off
+        _ = ct;
+        await _trailerFiles.EnsureAsync(root, true, CancellationToken.None).ConfigureAwait(false);
+        return Json(new { downloaded = _trailerFiles.File(root.Id) is not null, info = _trailerFiles.Info(root.Id) });
     }
 
     /// <summary>Recent and upcoming episodes of the series in the calling user's libraries.</summary>

@@ -1,6 +1,6 @@
 ; Flimmer installer (Inno Setup 6). Built by installer\build.ps1 – do not edit the version here by hand.
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.2.1"
 #endif
 #define PublishDir "..\dist\publish"
 

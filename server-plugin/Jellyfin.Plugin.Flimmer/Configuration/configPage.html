@@ -5,7 +5,7 @@
     <title>Flimmer Companion</title>
 </head>
 <body>
-    <div id="flimmerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div id="flimmerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
         <div data-role="content">
             <div class="content-primary">
                 <form id="flimmerConfigForm">
@@ -40,6 +40,49 @@
                             <span>Trailer (nur offizielle Trailer und Teaser von TMDb/YouTube)</span>
                         </label>
                     </div>
+                    <div id="trailerBox" style="margin: 0 0 2em 1.2em; padding-left: 1em; border-left: 2px solid rgba(128,128,128,.35);">
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="TrailerMode">Trailer abspielen</label>
+                            <select id="TrailerMode" name="TrailerMode" is="emby-select">
+                                <option value="stream">Nur streamen (von YouTube, nichts wird gespeichert)</option>
+                                <option value="download">Auf den Server laden (je Film/Serie ein Trailer)</option>
+                            </select>
+                            <div class="fieldDescription">
+                                Beim Laden holt das Plugin je Titel den offiziellen Trailer mit <b>yt-dlp</b> auf den Server: neue Titel kurz nach dem Scan,
+                                der Rest über die geplante Aufgabe „Flimmer: Trailer auf den Server laden“ (täglich 4 Uhr). Verschwindet ein Film oder eine Serie
+                                aus der Bibliothek, wird der Trailer gelöscht. Zurück auf „Nur streamen“: Die geladenen Trailer werden beim nächsten Lauf entfernt.<br>
+                                Hinweis: Herunterladen von YouTube verstößt gegen die YouTube-Nutzungsbedingungen. Nur für den eigenen, privaten Server – auf eigene Verantwortung.
+                            </div>
+                        </div>
+                        <div id="downloadOptions">
+                            <div class="selectContainer">
+                                <label class="selectLabel" for="TrailerMaxHeight">Höchste Qualität</label>
+                                <select id="TrailerMaxHeight" name="TrailerMaxHeight" is="emby-select">
+                                    <option value="720">720p (klein)</option>
+                                    <option value="1080">1080p</option>
+                                    <option value="2160">2160p / 4K (groß)</option>
+                                </select>
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="TrailerMaxPerRun">Höchstens so viele Trailer pro Lauf der Aufgabe</label>
+                                <input id="TrailerMaxPerRun" name="TrailerMaxPerRun" type="number" min="1" max="500" is="emby-input" />
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="TrailerFolder">Ordner für Trailer (optional)</label>
+                                <input id="TrailerFolder" name="TrailerFolder" type="text" is="emby-input" autocomplete="off" />
+                                <div class="fieldDescription">Leer: im Datenordner von Jellyfin. Bitte keinen Ordner einer Bibliothek nehmen.</div>
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="YtDlpPath">Pfad zu yt-dlp (optional)</label>
+                                <input id="YtDlpPath" name="YtDlpPath" type="text" is="emby-input" autocomplete="off" />
+                                <div class="fieldDescription">Leer: die vom Plugin geladene Kopie, sonst yt-dlp aus dem Systempfad.</div>
+                            </div>
+                            <div style="margin: 0 0 1.5em 0;">
+                                <button is="emby-button" type="button" id="btnYtDlp" class="raised emby-button"><span>yt-dlp und deno herunterladen / aktualisieren</span></button>
+                                <div class="fieldDescription" id="trailerStatus" style="margin-top: .8em;">Status wird geladen …</div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="EnableCalendar" name="EnableCalendar" type="checkbox" is="emby-checkbox" />
@@ -71,8 +114,35 @@
         <script type="text/javascript">
             (function () {
                 var pluginId = '0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1';
-                var textFields = ['TmdbApiKey', 'DiscordClientId', 'JellyseerrUrl'];
+                var textFields = ['TmdbApiKey', 'DiscordClientId', 'JellyseerrUrl', 'TrailerFolder', 'YtDlpPath', 'TrailerMode'];
                 var numberFields = ['CalendarDaysAhead'];
+                var limits = { CalendarDaysAhead: [1, 90, 30], TrailerMaxPerRun: [1, 500, 30], TrailerMaxHeight: [360, 2160, 1080] };
+                var trailerNumbers = ['TrailerMaxPerRun', 'TrailerMaxHeight'];
+
+                function showDownloadOptions() {
+                    page.querySelector('#downloadOptions').style.display = page.querySelector('#TrailerMode').value === 'download' ? '' : 'none';
+                }
+
+                function size(b) {
+                    return b > 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB';
+                }
+
+                function loadStatus() {
+                    var box = page.querySelector('#trailerStatus');
+                    ApiClient.getJSON(ApiClient.getUrl('Flimmer/Trailers/Status')).then(function (st) {
+                        var lines = [(st.ytDlp ? 'yt-dlp ' + st.ytDlp + ' gefunden.' : 'yt-dlp nicht gefunden – Knopf oben drücken oder Pfad eintragen.') +
+                            (st.deno ? ' deno ' + st.deno + ' gefunden.' : ' deno fehlt (YouTube braucht es) – Knopf oben drücken.') +
+                            ' Auf dem Server: ' + st.count + ' Trailer (' + size(st.bytes) + ') in ' + st.folder + '.'];
+                        if (st.installing) { lines.unshift('yt-dlp und deno werden gerade heruntergeladen …'); setTimeout(loadStatus, 4000); }
+                        if (st.installError) { lines.unshift('Download von yt-dlp/deno fehlgeschlagen: ' + st.installError); }
+                        (st.problems || []).forEach(function (p) { lines.push('Problem bei „' + p.title + '“: ' + p.error); });
+                        box.textContent = '';
+                        lines.forEach(function (l, i) {
+                            if (i > 0) { box.appendChild(document.createElement('br')); }
+                            box.appendChild(document.createTextNode(l));
+                        });
+                    }, function () { box.textContent = 'Status nicht abrufbar.'; });
+                }
                 var boolFields = ['EnableTrailers', 'EnableCalendar', 'EnableStats', 'EnableChat'];
                 var page = document.querySelector('#flimmerConfigPage');
 
@@ -80,10 +150,21 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         textFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || ''; });
-                        numberFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || 30; });
+                        numberFields.concat(trailerNumbers).forEach(function (f) { page.querySelector('#' + f).value = config[f] || limits[f][2]; });
+                        page.querySelector('#TrailerMode').value = config.TrailerMode || 'stream';
+                        showDownloadOptions();
+                        loadStatus();
                         boolFields.forEach(function (f) { page.querySelector('#' + f).checked = !!config[f]; });
                         Dashboard.hideLoadingMsg();
                     });
+                });
+
+                page.querySelector('#TrailerMode').addEventListener('change', showDownloadOptions);
+                page.querySelector('#btnYtDlp').addEventListener('click', function () {
+                    var box = page.querySelector('#trailerStatus');
+                    box.textContent = 'yt-dlp und deno werden heruntergeladen (ca. 60 MB) …';
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Flimmer/Trailers/YtDlp') })
+                        .then(loadStatus, loadStatus);
                 });
 
                 page.querySelector('#flimmerConfigForm').addEventListener('submit', function (e) {
@@ -91,13 +172,14 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         textFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value.trim(); });
-                        numberFields.forEach(function (f) {
-                            var n = parseInt(page.querySelector('#' + f).value, 10);
-                            config[f] = isNaN(n) ? 30 : Math.min(90, Math.max(1, n));
+                        numberFields.concat(trailerNumbers).forEach(function (f) {
+                            var n = parseInt(page.querySelector('#' + f).value, 10), l = limits[f];
+                            config[f] = isNaN(n) ? l[2] : Math.min(l[1], Math.max(l[0], n));
                         });
                         boolFields.forEach(function (f) { config[f] = page.querySelector('#' + f).checked; });
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);
+                            loadStatus();
                         });
                     });
                     return false;

@@ -8,6 +8,14 @@
         "category":  "General",
         "versions":  [
                          {
+                             "version":  "1.2.0.0",
+                             "changelog":  "Trailer wahlweise auf den Server laden (je Film/Serie ein offizieller Trailer, yt-dlp + deno lädt das Plugin selbst); Trailer verschwinden mit ihrem Titel aus der Bibliothek.",
+                             "targetAbi":  "12.4.0.0",
+                             "sourceUrl":  "https://github.com/ErikEdits/Flimmer/releases/download/plugin-v1.2.0.0/flimmer-companion_1.2.0.0.zip",
+                             "checksum":  "02d979e58b83b20c1d21884b6bcae00d",
+                             "timestamp":  "2026-12-24T23:08:41Z"
+                         },
+                         {
                              "version":  "1.1.0.0",
                              "changelog":  "Chat beim gemeinsamen Schauen (SyncPlay): Nachrichten an alle in der Gruppe, abschaltbar in den Plugin-Einstellungen.",
                              "targetAbi":  "12.4.0.0",

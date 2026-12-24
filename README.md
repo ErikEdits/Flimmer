@@ -43,7 +43,18 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 | Jellyseerr-Adresse | Nur wenn du Jellyseerr nutzt: dessen Adresse, meist Port **5055** (z. B. `http://192.168.1.10:5055`), **nicht** die Jellyfin-Adresse. Sonst leer lassen. |
 | Chat beim gemeinsamen Schauen | ab Plugin 1.1, einzeln abschaltbar. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
+| Trailer abspielen | **Nur streamen** (Standard): Trailer kommen beim Abspielen von YouTube, auf dem Server wird nichts gespeichert. **Auf den Server laden**: je Film und Serie ein offizieller Trailer wird mit yt-dlp auf den Server geladen (siehe unten). |
 | Trailer / Kalender / Statistiken | einzeln abschaltbar. |
+
+**Trailer auf den Server laden (freiwillig):**
+
+1. Bei *Trailer abspielen* „Auf den Server laden“ wählen und speichern.
+2. Auf **„yt-dlp und deno herunterladen“** drücken. Das Plugin holt beide Programme von den offiziellen GitHub-Seiten (etwa 60 MB). YouTube lässt den Download nur mit beiden zu. Darunter steht, ob alles gefunden wurde.
+3. Neue Filme und Serien bekommen ihren Trailer kurz nach dem Scan. Für die schon vorhandenen läuft jede Nacht um 4 Uhr die Aufgabe *Dashboard → Geplante Aufgaben → „Flimmer: Trailer auf den Server laden“* (höchstens 30 pro Lauf, einstellbar). Du kannst sie dort auch sofort starten.
+4. Verschwindet ein Film oder eine Serie aus der Bibliothek, wird der Trailer mit gelöscht. Zurück auf „Nur streamen“ entfernt die Aufgabe alle geladenen Trailer.
+
+Flimmer spielt dann den Trailer vom Server und streamt nur, wenn dort keiner liegt.
+Hinweis: Herunterladen von YouTube verstößt gegen die YouTube-Nutzungsbedingungen. Nur für den eigenen, privaten Server, auf eigene Verantwortung.
 
 **Discord-Anwendungs-ID besorgen:**
 
@@ -135,7 +146,7 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - Startseite mit Banner, Weiterschauen, Als Nächstes, Favoriten und „Neu in …“; Reihen in den Einstellungen sortierbar
   - Bibliothek mit Sortierung, Filtern, A–Z, Raster/Liste und Postergröße
   - Suche nach Titeln und Personen, Favoriten, Verlauf
-- **Detailseite:** Staffeln, Folgen, Kapitel, Besetzung, ähnliche Titel, Versionen, technische Infos, offizielle Trailer.
+- **Detailseite:** Staffeln, Folgen, Kapitel, Besetzung, ähnliche Titel, Versionen, technische Infos, offizielle Trailer (gestreamt oder vom Server, wenn das Plugin sie lädt).
 - **Player (libmpv, direkt im Hauptfenster):**
   - Vorpuffern mit einstellbarer Wartezeit, Puffer-Vorrat (z. B. 120 s) und **Vorladen der nächsten Folge**, sobald die laufende Folge komplett im Puffer ist
   - Intro/Abspann überspringen, nächste Folge mit Countdown, „Schaust du noch?“

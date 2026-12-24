@@ -36,7 +36,7 @@ public static partial class Loc
         ["Sync.Offline"] = "Gemeinsam schauen geht nur mit Verbindung zum Server.", ["Sync.Create"] = "Gruppe erstellen", ["Sync.DefaultName"] = "Gruppe von {0}",
         ["Sync.Groups"] = "Offene Gruppen", ["Sync.NoGroups"] = "Gerade keine offenen Gruppen.", ["Sync.Join"] = "Beitreten", ["Sync.Leave"] = "Gruppe verlassen",
         ["Sync.Members"] = "Dabei: {0}", ["Sync.HowTo"] = "Starte einfach einen Film oder eine Folge – er läuft dann bei allen in der Gruppe. Im Player öffnet C den Chat.",
-        ["Sync.NoChat"] = "Chat braucht das Flimmer-Companion-Plugin ab 1.1 auf dem Server.", ["Sync.Chat"] = "Chat", ["Sync.Send"] = "Senden", ["Sync.Refresh"] = "Aktualisieren",
+        ["Sync.NoChat"] = "Chat braucht das Flimmer-Companion-Plugin ab 1.1 auf dem Server.", ["Sync.Chat"] = "Chat", ["Sync.Send"] = "Senden", ["Sync.Refresh"] = "Aktualisieren", ["Trailer.OnServer"] = "vom Server",
         ["Sync.UserJoined"] = "{0} ist beigetreten", ["Sync.UserLeft"] = "{0} hat die Gruppe verlassen", ["Sync.NoAccess"] = "Jemand in der Gruppe hat keinen Zugriff auf diesen Titel.",
         // podcasts
         ["Nav.Podcasts"] = "Podcasts", ["Pod.Title"] = "Podcasts", ["Pod.Refresh"] = "Neue Folgen suchen", ["Pod.SearchOrAdd"] = "Suchen / hinzufügen",
@@ -79,7 +79,7 @@ public static partial class Loc
         ["Sync.Offline"] = "Watching together needs a connection to the server.", ["Sync.Create"] = "Create group", ["Sync.DefaultName"] = "{0}'s group",
         ["Sync.Groups"] = "Open groups", ["Sync.NoGroups"] = "No open groups right now.", ["Sync.Join"] = "Join", ["Sync.Leave"] = "Leave group",
         ["Sync.Members"] = "In the group: {0}", ["Sync.HowTo"] = "Just start a movie or an episode – it plays for everyone in the group. In the player, C opens the chat.",
-        ["Sync.NoChat"] = "The chat needs the Flimmer Companion plugin 1.1 or newer on the server.", ["Sync.Chat"] = "Chat", ["Sync.Send"] = "Send", ["Sync.Refresh"] = "Refresh",
+        ["Sync.NoChat"] = "The chat needs the Flimmer Companion plugin 1.1 or newer on the server.", ["Sync.Chat"] = "Chat", ["Sync.Send"] = "Send", ["Sync.Refresh"] = "Refresh", ["Trailer.OnServer"] = "from server",
         ["Sync.UserJoined"] = "{0} joined", ["Sync.UserLeft"] = "{0} left the group", ["Sync.NoAccess"] = "Someone in the group cannot access this title.",
         ["Nav.Podcasts"] = "Podcasts", ["Pod.Title"] = "Podcasts", ["Pod.Refresh"] = "Check for new episodes", ["Pod.SearchOrAdd"] = "Search / add",
         ["Pod.SearchHint"] = "Search a podcast by name (Apple podcast directory) or paste its RSS address.",

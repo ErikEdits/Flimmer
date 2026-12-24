@@ -46,7 +46,9 @@ public sealed class TrailerView : DockPanel
         {
             foreach (var t in trailers.Take(6))
             {
-                var b = new Button { Content = t.Name.Length > 28 ? t.Name[..28] + "…" : t.Name, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 4, 10, 4), FontSize = 12 };
+                var label = t.Name.Length > 28 ? t.Name[..28] + "…" : t.Name;
+                if (t.Site == "Server") label += " · " + Loc.T("Trailer.OnServer");
+                var b = new Button { Content = label, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 4, 10, 4), FontSize = 12 };
                 b.Click += (_, _) => Show(t);
                 picker.Children.Add(b);
             }
@@ -93,6 +95,12 @@ public sealed class TrailerView : DockPanel
     private void Show(FlimmerTrailer t)
     {
         if (_web.CoreWebView2 == null) return;
+        if (t.Site == "Server" && AppState.Api != null)
+        {
+            // stored on the Jellyfin server (plugin "download" mode): signed link, plays in the browser's own video view
+            _web.CoreWebView2.Navigate(AppState.Api.BaseUrl + t.Url);
+            return;
+        }
         var key = WebUtility.HtmlEncode(string.IsNullOrEmpty(t.Key) ? t.Url.Split("v=").LastOrDefault() ?? "" : t.Key);
         var html = $$"""
             <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">

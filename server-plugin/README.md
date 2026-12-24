@@ -5,7 +5,7 @@ mit dem Plugin kommen diese Funktionen dazu:
 
 - **Einstellungen synchronisieren** – Puffer-/Vorlade-Zeit, Sprachen, Untertitel-Stil usw. werden pro Benutzer
   auf dem Server gespeichert und sind auf jedem PC gleich.
-- **Offizielle Trailer** – nur Trailer und Teaser, die bei TMDb als *offiziell* markiert sind (YouTube).
+- **Offizielle Trailer** – nur Trailer und Teaser, die bei TMDb als *offiziell* markiert sind (YouTube). Wahlweise nur gestreamt oder je Film/Serie auf den Server geladen (yt-dlp + deno, vom Plugin selbst heruntergeladen); Trailer verschwinden mit ihrem Titel aus der Bibliothek.
   Bevorzugt in der Metadaten-Sprache des Servers, sonst Englisch.
 - **Kalender** – kommende (und gerade gelaufene) Folgen der Serien in deinen Bibliotheken, mit Hinweis,
   ob die Folge schon da ist.
@@ -53,6 +53,8 @@ Dashboard → Plugins → **Flimmer Companion**:
 | Discord-Anwendungs-ID | optional. Wird an die Clients für Rich Presence weitergegeben. |
 | Jellyseerr-Adresse | optional. Wird an die Clients weitergegeben. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
+| Trailer abspielen | **Nur streamen** (Standard): Trailer kommen beim Abspielen von YouTube, auf dem Server wird nichts gespeichert. **Auf den Server laden**: je Film und Serie ein offizieller Trailer wird mit yt-dlp auf den Server geladen (siehe unten). |
+| Qualität, Höchstzahl pro Lauf, Ordner, Pfad zu yt-dlp | nur bei „Auf den Server laden“. |
 | Trailer / Kalender / Statistiken / Chat | einzeln abschaltbar. |
 
 ## API
@@ -65,7 +67,11 @@ Antworten sind JSON in camelCase. IDs werden wie bei Jellyfin ohne Bindestriche 
 | GET | `/Flimmer/Info` | `{ version, features[], discordClientId, jellyseerrUrl }` |
 | GET | `/Flimmer/UserSettings` | gespeicherte Client-Einstellungen des Benutzers (`{}` wenn keine) |
 | POST | `/Flimmer/UserSettings` | beliebiges JSON-Objekt speichern (max. 64 KB, sonst 413) → 204 |
-| GET | `/Flimmer/Trailers/{itemId}` | `[{ name, site, key, url, type, official, language }]` – Film, Serie, Staffel oder Folge |
+| GET | `/Flimmer/Trailers/{itemId}` | `[{ name, site, key, url, type, official, language }]` – Film, Serie, Staffel oder Folge. Liegt der Trailer auf dem Server, kommt zuerst ein Eintrag mit `site: "Server"` und einem signierten `url`-Pfad (6 Stunden gültig, ohne Anmeldung abspielbar). |
+| GET | `/Flimmer/Trailers/{itemId}/File` | gespeicherter Trailer als MP4 (mit Anmeldung, Range-Anfragen) |
+| GET | `/Flimmer/Trailers/Status` | nur Admins: Modus, yt-dlp- und deno-Version, Anzahl, Größe, Ordner, letzte Fehler |
+| POST | `/Flimmer/Trailers/YtDlp` | nur Admins: yt-dlp und deno im Hintergrund herunterladen (202) |
+| POST | `/Flimmer/Trailers/{itemId}/Download` | nur Admins: Trailer dieses Titels sofort laden |
 | GET | `/Flimmer/Calendar?start=YYYY-MM-DD&end=YYYY-MM-DD` | `[{ seriesId, seriesName, seasonNumber, episodeNumber, episodeName, airDate, overview, inLibrary, episodeId, posterUrl }]` – Standard: heute −7 bis heute +30, max. 90 Tage |
 | GET | `/Flimmer/PublicImage/{itemId}` | `{ title, subtitle, posterUrl, type }` – z. B. `subtitle = "S1:E3 · Folgentitel"` |
 | GET | `/Flimmer/Stats` | `{ totalHours, moviesWatched, episodesWatched, byGenre[], byMonth[], topSeries[], offlineHours, offlineSessions }` |
