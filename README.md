@@ -51,23 +51,21 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 3. Die **Application ID** kopieren und im Plugin eintragen. Bilder musst du nicht hochladen, die Poster kommen automatisch.
 4. In Flimmer unter *Einstellungen → Allgemein* ist „Discord-Status“ an, sobald die Discord-App am PC läuft.
 
-### Schritt 3: Flimmer auf dem PC starten
+### Schritt 3: Flimmer auf dem PC installieren
 
-Einen fertigen Installer gibt es noch nicht. Bis dahin baust du Flimmer selbst, das dauert etwa 5 Minuten:
-
-1. Das **.NET 10 SDK** installieren: <https://dotnet.microsoft.com/download/dotnet/10.0>
-2. Dieses Repository herunterladen: grüner Knopf **Code → Download ZIP** und entpacken, oder `git clone https://github.com/ErikEdits/Flimmer.git`.
-3. Den Player holen:
-   - Von <https://github.com/shinchiro/mpv-winbuild-cmake/releases> die Datei `mpv-dev-x86_64-….7z` laden und entpacken.
-   - Die `libmpv-2.dll` daraus nach `client\third_party\mpv\libmpv-2.dll` legen.
-4. Im Ordner `client\Flimmer` bauen und starten:
-   ```powershell
-   dotnet build -c Release
-   .\bin\Release\net10.0-windows10.0.19041.0\Flimmer.exe
-   ```
-5. Beim ersten Start:
+1. Unter [Releases](https://github.com/ErikEdits/Flimmer/releases/latest) die Datei **`Flimmer-Setup-….exe`** herunterladen.
+2. Doppelklicken und durchklicken. Es braucht **keine Admin-Rechte** und kein extra .NET, der Player ist schon drin.
+   Windows SmartScreen kann beim ersten Mal „Unbekannter Herausgeber“ zeigen: *Weitere Informationen → Trotzdem ausführen*.
+3. Flimmer starten (Startmenü oder Desktop-Symbol):
    - Flimmer sucht deinen Server im Heimnetz. Sonst gibst du die Adresse ein, z. B. `192.168.178.20:8096`.
    - Dann mit deinem Jellyfin-Konto anmelden: Benutzername und Passwort, oder **Quick Connect**. Dafür in einer anderen angemeldeten Jellyfin-App den angezeigten Code eingeben.
+
+Neue Versionen meldet Flimmer selbst (*Einstellungen → Info → Updates → Jetzt prüfen*) und installiert sie mit einem Klick.
+Deinstallieren: Windows-Einstellungen → Apps → Flimmer.
+
+**Selbst bauen** (nur für Entwickler): .NET 10 SDK installieren, Repository klonen, die `libmpv-2.dll` von
+<https://github.com/shinchiro/mpv-winbuild-cmake/releases> (`mpv-dev-x86_64-….7z`) nach `client\third_party\mpv\` legen,
+dann `dotnet build -c Release` in `client\Flimmer`. Den Installer baut `installer\build.ps1` (braucht Inno Setup 6).
 
 Unter *Einstellungen → Info* siehst du, ob das Plugin erkannt wurde („Flimmer Companion 1.0.0.0 ✓“).
 
@@ -149,4 +147,3 @@ Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMME
 ## Noch offen
 
 - Musik (Fragen 151–165), Live-TV, Fotos, Bücher, SyncPlay
-- Installer und Auto-Update über GitHub-Releases (Code für das Update ist schon da)

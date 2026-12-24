@@ -1,0 +1,14 @@
+Flimmer – Drittanbieter-Komponenten / third-party components
+
+Flimmer itself: MIT License, https://github.com/ErikEdits/Flimmer
+
+mpv / libmpv-2.dll
+  Build: shinchiro mpv-winbuild-cmake (x86_64), https://github.com/shinchiro/mpv-winbuild-cmake
+  License: GPL-2.0-or-later (this build includes GPL components such as FFmpeg with GPL parts)
+  Source code: https://github.com/mpv-player/mpv and https://github.com/shinchiro/mpv-winbuild-cmake
+
+Microsoft .NET Runtime / WPF / Windows Forms: MIT License, https://github.com/dotnet
+Microsoft Edge WebView2 SDK: BSD-style license, https://www.nuget.org/packages/Microsoft.Web.WebView2
+
+Trailers are embedded from YouTube (youtube-nocookie.com), metadata from TMDb via the Jellyfin server.
+This product uses the TMDb API but is not endorsed or certified by TMDb.

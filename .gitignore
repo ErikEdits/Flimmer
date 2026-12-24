@@ -9,3 +9,4 @@ test/test-user.json
 test/media/
 server-plugin/dist/
 __pycache__/
+dist/
