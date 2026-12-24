@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Flimmer</RootNamespace>
+    <AssemblyName>Flimmer</AssemblyName>
+    <ApplicationIcon>Assets\flimmer.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>Flimmer</Product>
+    <Company>ErikEdits</Company>
+    <Description>Windows client for Jellyfin servers</Description>
+    <!-- WPF Fluent theme (ThemeMode) is still marked experimental -->
+    <NoWarn>$(NoWarn);WPF0001;CA1416</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF and WinForms both define Application, MessageBox, ...; only WinForms' tray icon is used. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\flimmer.ico" />
+    <Resource Include="Assets\flimmer.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\third_party\mpv\libmpv-2.dll" Condition="Exists('..\third_party\mpv\libmpv-2.dll')">
+      <Link>libmpv-2.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

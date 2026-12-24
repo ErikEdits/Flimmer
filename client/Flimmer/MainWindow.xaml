@@ -1,0 +1,111 @@
+<Window x:Class="Flimmer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:Flimmer.Core"
+        Title="Flimmer" Width="1400" Height="860" MinWidth="900" MinHeight="560"
+        Background="{StaticResource Bg0}" Foreground="{StaticResource Fg}"
+        Icon="Assets/flimmer.ico" WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid>
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SideCol" Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border x:Name="Sidebar" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4,0,18">
+                    <Image Source="Assets/flimmer.png" Width="30" Height="30" />
+                    <TextBlock Text="Flimmer" FontSize="21" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- user + connection state -->
+                <Border DockPanel.Dock="Bottom" Background="{StaticResource Bg2}" CornerRadius="10" Padding="10" Margin="0,10,0,0">
+                    <StackPanel>
+                        <Button x:Name="UserButton" Style="{StaticResource Ghost}" Padding="0" HorizontalContentAlignment="Left" Click="UserButton_Click"
+                                ToolTip="{core:T Nav.SwitchUser}">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{StaticResource Bg3}">
+                                    <Grid>
+                                        <TextBlock x:Name="UserInitial" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                        <Image x:Name="UserImage" Stretch="UniformToFill" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="UserName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                                    <TextBlock x:Name="ServerName" Style="{StaticResource Small}" MaxWidth="140" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Orientation="Horizontal" Margin="2,10,0,0">
+                            <Ellipse x:Name="OnlineDot" Width="9" Height="9" Fill="{StaticResource Success}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="OnlineText" Margin="8,0,0,0" FontSize="12" Foreground="{StaticResource Fg2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="SyncText" Style="{StaticResource Small}" Margin="19,2,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="NavPanel">
+                        <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" GroupName="nav" Click="NavHome_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE80F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Home}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavSearch" Style="{StaticResource Nav}" GroupName="nav" Click="NavSearch_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Search}" /></StackPanel>
+                        </RadioButton>
+                        <TextBlock Text="{core:T Nav.Libraries}" Style="{StaticResource Small}" Margin="12,14,0,4" />
+                        <StackPanel x:Name="LibraryNav" />
+                        <TextBlock Text="{core:T Nav.Mine}" Style="{StaticResource Small}" Margin="12,14,0,4" />
+                        <RadioButton x:Name="NavFavorites" Style="{StaticResource Nav}" GroupName="nav" Click="NavFavorites_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB51;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Favorites}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Click="NavHistory_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.History}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavCalendar" Style="{StaticResource Nav}" GroupName="nav" Click="NavCalendar_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Calendar}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavDownloads" Style="{StaticResource Nav}" GroupName="nav" Click="NavDownloads_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Downloads}" /><TextBlock x:Name="DownloadBadge" Margin="8,0,0,0" Foreground="{StaticResource Teal}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavStats" Style="{StaticResource Nav}" GroupName="nav" Click="NavStats_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Stats}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavAdmin" Style="{StaticResource Nav}" GroupName="nav" Click="NavAdmin_Click" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7EF;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Admin}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" GroupName="nav" Click="NavSettings_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Settings}" /></StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Content -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border x:Name="OfflineBanner" Background="#33FFC857" Padding="14,8" Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{core:T Offline.Retry}" Click="Retry_Click" Padding="10,4" />
+                    <TextBlock x:Name="OfflineBannerText" Text="{core:T Offline.Banner}" Foreground="{StaticResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+            <Frame x:Name="ContentFrame" Grid.Row="1" NavigationUIVisibility="Hidden" Focusable="False" />
+            <Button x:Name="BackButton" Grid.Row="1" Style="{StaticResource Icon}" Content="&#xE72B;" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="14" Click="Back_Click" Background="#990E0C14" ToolTip="{core:T Nav.Back}" Visibility="Collapsed" Panel.ZIndex="10" />
+        </Grid>
+
+        <!-- Full-window overlay for login / profile pick -->
+        <Frame x:Name="OverlayFrame" Grid.ColumnSpan="2" NavigationUIVisibility="Hidden" Visibility="Collapsed" Background="{StaticResource Bg0}" />
+    </Grid>
+
+    <!-- Video player and trailers play right here, above the pages (outside the TV-mode scaling) -->
+    <Grid x:Name="PlayerLayer" Visibility="Collapsed" Background="Black" />
+    </Grid>
+</Window>

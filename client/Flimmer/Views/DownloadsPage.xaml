@@ -1,0 +1,76 @@
+<Page x:Class="Flimmer.Views.DownloadsPage" Foreground="{StaticResource Fg}"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:core="clr-namespace:Flimmer.Core">
+    <Page.Resources>
+        <DataTemplate x:Key="QueueRow">
+            <Border Background="{StaticResource Bg1}" CornerRadius="10" Padding="10" Margin="0,0,0,6">
+                <DockPanel>
+                    <Border Width="40" Height="60" CornerRadius="4" ClipToBounds="True" Background="{StaticResource Bg2}">
+                        <Image core:Img.Url="{Binding Poster}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource Icon}" Content="&#xE70E;" Click="Up_Click" Tag="{Binding Id}" ToolTip="{core:T Dl.Up}" />
+                        <Button Style="{StaticResource Icon}" Content="&#xE70D;" Click="Down_Click" Tag="{Binding Id}" ToolTip="{core:T Dl.Down}" />
+                        <Button Style="{StaticResource Icon}" Content="{Binding PauseGlyph}" Click="Pause_Click" Tag="{Binding Id}" ToolTip="{core:T Dl.PauseResume}" />
+                        <Button Style="{StaticResource Icon}" Content="&#xE74D;" Click="Remove_Click" Tag="{Binding Id}" ToolTip="{core:T Menu.RemoveDownload}" />
+                    </StackPanel>
+                    <StackPanel Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource Small}" Margin="0,2,0,6" />
+                        <ProgressBar Value="{Binding Percent, Mode=OneWay}" Height="4" Maximum="100" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="70,22,28,40">
+            <TextBlock x:Name="TitleText" Text="{core:T Nav.Downloads}" Style="{StaticResource H1}" />
+            <WrapPanel Margin="0,12,0,0">
+                <Border Background="{StaticResource Bg1}" CornerRadius="10" Padding="14,10" Margin="0,0,10,8">
+                    <StackPanel>
+                        <TextBlock Text="{core:T Dl.Storage}" Style="{StaticResource Small}" />
+                        <TextBlock x:Name="StorageText" FontSize="18" FontWeight="SemiBold" />
+                        <ProgressBar x:Name="StorageBar" Height="4" Width="220" Margin="0,6,0,0" Maximum="100" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource Bg1}" CornerRadius="10" Padding="14,10" Margin="0,0,10,8">
+                    <StackPanel>
+                        <TextBlock Text="{core:T Dl.SyncTitle}" Style="{StaticResource Small}" />
+                        <TextBlock x:Name="SyncState" FontSize="18" FontWeight="SemiBold" />
+                        <Button x:Name="SyncNow" Content="{core:T Dl.SyncNow}" Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left" Click="SyncNow_Click" />
+                    </StackPanel>
+                </Border>
+                <StackPanel VerticalAlignment="Center" Margin="6,0,0,8">
+                    <CheckBox x:Name="PauseAll" Content="{core:T Dl.PauseAll}" Click="PauseAll_Click" />
+                    <CheckBox x:Name="ForceOffline" Content="{core:T Offline.Force}" Click="ForceOffline_Click" />
+                    <Button Content="{core:T Dl.OpenFolder}" Style="{StaticResource Ghost}" Padding="0,4" HorizontalAlignment="Left" Click="OpenFolder_Click" />
+                </StackPanel>
+            </WrapPanel>
+
+            <StackPanel x:Name="QueuePanel">
+                <TextBlock Text="{core:T Dl.Queue}" Style="{StaticResource H2}" />
+                <ItemsControl x:Name="QueueList" ItemTemplate="{StaticResource QueueRow}" />
+            </StackPanel>
+
+            <TextBlock Text="{core:T Dl.Library}" Style="{StaticResource H2}" />
+            <TextBlock x:Name="LibraryEmpty" Text="{core:T Dl.Empty}" Style="{StaticResource Muted}" Visibility="Collapsed" />
+            <ItemsControl x:Name="LibraryList" ItemTemplate="{StaticResource PosterCard}" Margin="-6,0,0,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <Expander Header="{core:T Dl.SyncLog}" Foreground="{StaticResource Fg2}" Margin="0,20,0,0">
+                <ItemsControl x:Name="LogList" Margin="0,8,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Style="{StaticResource Small}" FontSize="12" Margin="0,1" TextTrimming="None" TextWrapping="Wrap">
+                                <Run Text="{Binding Time, Mode=OneWay}" /> <Run Text="{Binding Text, Mode=OneWay}" Foreground="{Binding Color, Mode=OneWay}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

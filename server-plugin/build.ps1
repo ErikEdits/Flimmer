@@ -1,0 +1,104 @@
+# Builds the Flimmer Companion plugin and prepares the Jellyfin plugin repository files.
+#
+#   powershell -ExecutionPolicy Bypass -File build.ps1                 # version + changelog from meta.json
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.0.1.0 -Changelog "..."
+#
+# Result:
+#   dist\flimmer-companion_<version>.zip   (DLL + meta.json, upload as GitHub release asset "plugin-v<version>")
+#   manifest.json                          (repository manifest, MD5 checksum + sourceUrl updated)
+param(
+    [string]$Version,
+    [string]$Changelog,
+    [string]$JellyfinDir = 'C:\Program Files\Jellyfin\Server',
+    [string]$GitHubRepo = 'ErikEdits/Flimmer'
+)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$utf8 = New-Object System.Text.UTF8Encoding $false
+
+# meta.json is read/written through .NET (UTF-8) because Windows PowerShell 5.1 mangles UTF-8 otherwise.
+$metaPath = Join-Path $root 'meta.json'
+$meta = [System.IO.File]::ReadAllText($metaPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+if (-not $Version) { $Version = $meta.version }
+if (-not $Changelog) { $Changelog = $meta.changelog }
+if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Version must look like 1.0.0.0 (got '$Version')" }
+$timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+$assemblyVersion = $Version
+
+# 1) Build
+$dotnet = 'dotnet'
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { $dotnet = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe' }
+$proj = Join-Path $root 'Jellyfin.Plugin.Flimmer\Jellyfin.Plugin.Flimmer.csproj'
+$v3 = ($Version.Split('.')[0..2]) -join '.'
+& $dotnet build $proj -c Release "-p:JellyfinDir=$JellyfinDir" "-p:Version=$v3" "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" -nologo
+if ($LASTEXITCODE -ne 0) { throw 'dotnet build failed' }
+$dll = Join-Path $root 'Jellyfin.Plugin.Flimmer\bin\Release\net10.0\Jellyfin.Plugin.Flimmer.dll'
+
+# 2) Stage folder + zip
+$dist = Join-Path $root 'dist'
+$name = "flimmer-companion_$Version"
+$stage = Join-Path $dist $name
+$zip = Join-Path $dist "$name.zip"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+if (Test-Path $zip) { Remove-Item $zip -Force }
+New-Item -ItemType Directory -Force $stage | Out-Null
+Copy-Item $dll $stage
+
+$meta.version = $Version
+$meta.changelog = $Changelog
+$meta.timestamp = $timestamp
+$metaJson = $meta | ConvertTo-Json -Depth 5
+[System.IO.File]::WriteAllText($metaPath, $metaJson, $utf8)
+[System.IO.File]::WriteAllText((Join-Path $stage 'meta.json'), $metaJson, $utf8)
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
+$md5 = (Get-FileHash $zip -Algorithm MD5).Hash.ToLowerInvariant()
+
+# 3) Repository manifest (format of MediaBrowser.Model.Updates.PackageInfo / VersionInfo)
+$manifestPath = Join-Path $root 'manifest.json'
+$sourceUrl = "https://github.com/$GitHubRepo/releases/download/plugin-v$Version/$name.zip"
+$newVersion = [ordered]@{
+    version   = $Version
+    changelog = $Changelog
+    targetAbi = $meta.targetAbi
+    sourceUrl = $sourceUrl
+    checksum  = $md5
+    timestamp = $timestamp
+}
+$versions = @($newVersion)
+if (Test-Path $manifestPath) {
+    $old = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($pkg in @($old)) {
+        if ($pkg.guid -eq $meta.guid) {
+            foreach ($ver in @($pkg.versions)) {
+                if ($ver.version -ne $Version) {
+                    $versions += [ordered]@{
+                        version = $ver.version; changelog = $ver.changelog; targetAbi = $ver.targetAbi
+                        sourceUrl = $ver.sourceUrl; checksum = $ver.checksum; timestamp = $ver.timestamp
+                    }
+                }
+            }
+        }
+    }
+}
+# newest first
+$versions = @($versions | Sort-Object -Descending -Property { [version]$_.version })
+$package = [ordered]@{
+    guid        = $meta.guid
+    name        = $meta.name
+    description = $meta.description
+    overview    = $meta.overview
+    owner       = $meta.owner
+    category    = $meta.category
+    versions    = $versions
+}
+$manifestJson = ConvertTo-Json -InputObject @($package) -Depth 6
+[System.IO.File]::WriteAllText($manifestPath, $manifestJson, $utf8)
+
+"Built   : $dll"
+"Package : $zip"
+"MD5     : $md5"
+"Manifest: $manifestPath"
+"Release : tag plugin-v$Version, asset $name.zip"
+"Repo URL: https://raw.githubusercontent.com/$GitHubRepo/main/server-plugin/manifest.json"

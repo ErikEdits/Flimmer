@@ -1,0 +1,131 @@
+using System.IO;
+using System.Windows;
+using Flimmer.Core;
+
+namespace Flimmer.Player;
+
+/// <summary>One entry of the play queue with everything the player needs.</summary>
+public sealed class PlayEntry
+{
+    public BaseItem Item { get; set; } = new();
+    public string Url { get; set; } = "";
+    public bool IsLocal { get; set; }
+    public bool IsTranscode { get; set; }
+    public string? MediaSourceId { get; set; }
+    public string? PlaySessionId { get; set; }
+    public MediaSource? Source { get; set; }
+    public List<(string url, string? title, string? lang)> ExternalSubs { get; } = new();
+}
+
+public static class PlayerLauncher
+{
+    /// <summary>Version chosen on the details page for the next start.</summary>
+    public static string? PreferredMediaSourceId { get; set; }
+
+    private static PlayerView? _current;
+
+    public static PlayerView? Current => _current;
+
+    public static async Task PlayAsync(BaseItem item, bool fromStart = false, long? startTicks = null)
+    {
+        if (!Mpv.IsAvailable())
+        {
+            Dialogs.Error(Loc.T("Player.NoMpv"));
+            return;
+        }
+        var api = AppState.Api;
+        var online = AppState.IsOnline && api != null;
+
+        // Series/season: start with the next episode
+        if (item.Type is "Series" or "Season")
+        {
+            if (!online) return;
+            var seriesId = item.IsSeries ? item.Id : item.SeriesId!;
+            item = (await api!.GetNextUpAsync(1, seriesId)).FirstOrDefault() ?? (await api.GetEpisodesAsync(seriesId)).First();
+        }
+
+        // Queue: the rest of the series after this episode
+        var queue = new List<BaseItem> { item };
+        if (item.IsEpisode && item.SeriesId != null)
+        {
+            List<BaseItem> eps;
+            if (online)
+            {
+                try { eps = await api!.GetEpisodesAsync(item.SeriesId); }
+                catch { eps = new() { item }; }
+            }
+            else
+            {
+                eps = OfflineStore.AllDownloads().Where(d => d.Item.SeriesId == item.SeriesId && d.FileAvailable).Select(d => d.Item)
+                    .OrderBy(e => e.ParentIndexNumber).ThenBy(e => e.IndexNumber).ToList();
+            }
+            eps = eps.Where(e => e.LocationType != "Virtual").ToList();
+            var idx = eps.FindIndex(e => e.Id == item.Id);
+            if (idx >= 0) queue = eps.Skip(idx).ToList();
+        }
+
+        long start;
+        if (startTicks != null) start = startTicks.Value;
+        else if (fromStart) start = 0;
+        else
+        {
+            // local offline progress wins if it is newer
+            var full = item;
+            OfflineStore.Overlay(full);
+            start = full.UserData is { Played: false } ud ? ud.PlaybackPositionTicks : 0;
+        }
+
+        _current?.Close();
+        var view = new PlayerView(queue, start);
+        _current = view;
+        view.Closed += () => { if (_current == view) _current = null; };
+        ((MainWindow)Application.Current.MainWindow).ShowPlayer(view);
+    }
+
+    /// <summary>Resolves how to play an item: downloaded file first, else direct play, else transcode.</summary>
+    public static async Task<PlayEntry> ResolveAsync(BaseItem item, int? audioIndex = null, int? subIndex = null, long? maxBitrate = null)
+    {
+        var local = OfflineStore.Playable(item.Id);
+        if (local != null)
+        {
+            var e = new PlayEntry { Item = local.Item, Url = local.FilePath, IsLocal = true, MediaSourceId = local.MediaSourceId, Source = local.Item.MediaSources.FirstOrDefault() };
+            foreach (var s in local.Subtitles.Where(s => File.Exists(s.Path)))
+                e.ExternalSubs.Add((s.Path, s.Title, s.Language));
+            // keep fresher data (user data) when online
+            if (AppState.IsOnline && AppState.Api != null)
+            {
+                try { e.Item = await AppState.Api.GetItemAsync(item.Id); }
+                catch { }
+            }
+            return e;
+        }
+
+        var api = AppState.Api ?? throw new InvalidOperationException();
+        if (!AppState.IsOnline) throw new ApiException(Loc.T("Player.NotOffline"));
+        var prefs = AppState.Prefs;
+        var full = item.MediaSources.Count > 0 && item.Chapters.Count > 0 ? item : await api.GetItemAsync(item.Id);
+        var msId = PreferredMediaSourceId;
+        PreferredMediaSourceId = null;
+        var info = await api.GetPlaybackInfoAsync(item.Id, maxBitrate ?? prefs.MaxStreamingBitrate, prefs.PreferDirectPlay, audioIndex, subIndex, msId);
+        if (info.ErrorCode != null) throw new ApiException(Loc.T("Player.Error") + " " + info.ErrorCode);
+        var src = info.MediaSources.FirstOrDefault(m => m.Id == msId) ?? info.MediaSources.First();
+        var entry = new PlayEntry { Item = full, MediaSourceId = src.Id, PlaySessionId = info.PlaySessionId, Source = src };
+        if (src.SupportsDirectPlay || src.SupportsDirectStream || src.TranscodingUrl == null)
+        {
+            entry.Url = api.DirectStreamUrl(item.Id, src.Id) + (info.PlaySessionId != null ? $"&playSessionId={info.PlaySessionId}" : "");
+        }
+        else
+        {
+            entry.Url = api.WithToken(api.AbsoluteUrl(src.TranscodingUrl));
+            entry.IsTranscode = true;
+        }
+        // External subtitle files (not inside the video container)
+        foreach (var s in src.MediaStreams.Where(s => s.Type == "Subtitle" && s.IsExternal))
+        {
+            var url = s.DeliveryUrl != null ? api.WithToken(api.AbsoluteUrl(s.DeliveryUrl))
+                : api.SubtitleUrl(item.Id, src.Id, s.Index, (s.Codec ?? "srt").ToLowerInvariant() is "ass" or "ssa" ? "ass" : "srt");
+            entry.ExternalSubs.Add((url, s.DisplayTitle, s.Language));
+        }
+        return entry;
+    }
+}

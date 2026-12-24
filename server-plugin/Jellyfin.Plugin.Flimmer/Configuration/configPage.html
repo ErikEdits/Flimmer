@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Flimmer Companion</title>
+</head>
+<body>
+    <div id="flimmerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="flimmerConfigForm">
+                    <h2 class="sectionTitle">Flimmer Companion</h2>
+                    <p>
+                        Ergänzt den Windows-Client <b>Flimmer</b>: Einstellungen zwischen PCs synchronisieren, offizielle Trailer,
+                        Kalender mit kommenden Folgen, Bilder für Discord Rich Presence, Statistiken und offline geschaute Folgen.
+                    </p>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">Eigener TMDb-API-Schlüssel (optional)</label>
+                        <input id="TmdbApiKey" name="TmdbApiKey" type="text" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Leer lassen: Der TMDb-Zugang von Jellyfin selbst wird benutzt. Es geht ein v3-Schlüssel oder ein v4-Lesetoken.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DiscordClientId">Discord-Anwendungs-ID für Rich Presence (optional)</label>
+                        <input id="DiscordClientId" name="DiscordClientId" type="text" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Wird an die Clients weitergegeben. Leer: Der Client benutzt seine eigene ID.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="JellyseerrUrl">Jellyseerr-Adresse (optional)</label>
+                        <input id="JellyseerrUrl" name="JellyseerrUrl" type="url" is="emby-input" placeholder="http://192.168.178.10:5055" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CalendarDaysAhead">Kalender: so viele Tage im Voraus anzeigen</label>
+                        <input id="CalendarDaysAhead" name="CalendarDaysAhead" type="number" min="1" max="90" is="emby-input" />
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableTrailers" name="EnableTrailers" type="checkbox" is="emby-checkbox" />
+                            <span>Trailer (nur offizielle Trailer und Teaser von TMDb/YouTube)</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableCalendar" name="EnableCalendar" type="checkbox" is="emby-checkbox" />
+                            <span>Kalender mit kommenden Folgen</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableStats" name="EnableStats" type="checkbox" is="emby-checkbox" />
+                            <span>Statistiken (geschaute Stunden, Genres, Monate)</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Speichern</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1';
+                var textFields = ['TmdbApiKey', 'DiscordClientId', 'JellyseerrUrl'];
+                var numberFields = ['CalendarDaysAhead'];
+                var boolFields = ['EnableTrailers', 'EnableCalendar', 'EnableStats'];
+                var page = document.querySelector('#flimmerConfigPage');
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        textFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || ''; });
+                        numberFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || 30; });
+                        boolFields.forEach(function (f) { page.querySelector('#' + f).checked = !!config[f]; });
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#flimmerConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        textFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value.trim(); });
+                        numberFields.forEach(function (f) {
+                            var n = parseInt(page.querySelector('#' + f).value, 10);
+                            config[f] = isNaN(n) ? 30 : Math.min(90, Math.max(1, n));
+                        });
+                        boolFields.forEach(function (f) { config[f] = page.querySelector('#' + f).checked; });
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

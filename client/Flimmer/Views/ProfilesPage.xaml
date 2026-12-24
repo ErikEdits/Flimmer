@@ -1,0 +1,40 @@
+<Page x:Class="Flimmer.Views.ProfilesPage" Foreground="{StaticResource Fg}"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:core="clr-namespace:Flimmer.Core">
+    <Grid>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="{core:T Profiles.Title}" Style="{StaticResource H1}" HorizontalAlignment="Center" Margin="0,0,0,28" />
+            <ItemsControl x:Name="List" HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel MaxWidth="900" HorizontalAlignment="Center" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="12">
+                            <Button Style="{StaticResource Ghost}" Width="150" Click="Profile_Click" Tag="{Binding}" Padding="8">
+                                <StackPanel>
+                                    <Border Width="110" Height="110" CornerRadius="55" Background="{StaticResource Bg3}" ClipToBounds="True">
+                                        <Grid>
+                                            <TextBlock Text="{Binding Initial}" FontSize="44" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Accent}" />
+                                            <Image core:Img.Url="{Binding ImageUrl}" Stretch="UniformToFill" />
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                                    <TextBlock Text="{Binding ServerName}" Style="{StaticResource Small}" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource Icon}" Content="&#xE711;" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Click="Remove_Click" Tag="{Binding}" ToolTip="{core:T Profiles.Remove}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,0">
+                <Button Content="{core:T Profiles.AddUser}" Click="AddUser_Click" Margin="6" />
+                <Button Content="{core:T Profiles.AddServer}" Click="AddServer_Click" Margin="6" />
+            </StackPanel>
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap" MaxWidth="500" />
+        </StackPanel>
+    </Grid>
+</Page>

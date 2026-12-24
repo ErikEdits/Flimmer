@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+client/third_party/
+test/jf-data/
+test/client-home/
+test/test-user.json
+test/media/
+server-plugin/dist/
+__pycache__/

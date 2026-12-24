@@ -1,0 +1,69 @@
+<Page x:Class="Flimmer.Views.LibraryPage" Foreground="{StaticResource Fg}"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:core="clr-namespace:Flimmer.Core">
+    <Page.Resources>
+        <DataTemplate x:Key="ListRow" DataType="{x:Type core:BaseItem}">
+            <Button Style="{StaticResource Ghost}" Padding="6" HorizontalContentAlignment="Stretch" Command="{x:Static core:Nav.OpenCommand}" CommandParameter="{Binding}" Tag="{Binding}">
+                <DockPanel>
+                    <Border Width="46" Height="68" CornerRadius="4" ClipToBounds="True" Background="{StaticResource Bg2}">
+                        <Image core:Img.Url="{Binding PosterUrl}" core:Img.DecodeWidth="92" Stretch="UniformToFill" />
+                    </Border>
+                    <TextBlock DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="10,0"
+                               Visibility="{Binding IsPlayed, Converter={StaticResource BoolVis}}" />
+                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Small}">
+                            <Run Text="{Binding Subtitle, Mode=OneWay}" />
+                            <Run Text="  " />
+                            <Run Text="{Binding RuntimeText, Mode=OneWay}" />
+                            <Run Text="  " />
+                            <Run Text="{Binding OfficialRating, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding Overview}" Style="{StaticResource Small}" MaxWidth="900" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </DataTemplate>
+    </Page.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="70,18,28,8">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock x:Name="Count" DockPanel.Dock="Right" Style="{StaticResource Small}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                    <TextBlock x:Name="TitleText" Style="{StaticResource H1}" />
+                </DockPanel>
+                <WrapPanel x:Name="Toolbar" Margin="0,12,0,0">
+                    <ComboBox x:Name="SortBox" Width="190" Margin="0,0,8,6" SelectionChanged="Filter_Changed" />
+                    <ToggleButton x:Name="SortDesc" Content="&#xE8CB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,6" Click="Filter_Changed" ToolTip="{core:T Lib.Descending}" Padding="10,6" />
+                    <ComboBox x:Name="GenreBox" Width="170" Margin="0,0,8,6" SelectionChanged="Filter_Changed" />
+                    <ComboBox x:Name="DecadeBox" Width="140" Margin="0,0,8,6" SelectionChanged="Filter_Changed" />
+                    <CheckBox x:Name="UnplayedOnly" Content="{core:T Lib.Unplayed}" Margin="4,0,14,6" VerticalAlignment="Center" Click="Filter_Changed" />
+                    <CheckBox x:Name="Only4k" Content="4K / HDR" Margin="0,0,14,6" VerticalAlignment="Center" Click="Filter_Changed" />
+                    <Button x:Name="ViewToggle" Style="{StaticResource Icon}" Content="&#xE8FD;" Click="ViewToggle_Click" ToolTip="{core:T Lib.ToggleView}" Margin="0,0,4,6" />
+                    <TextBlock Text="&#xE8B9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="4,0,6,6" Foreground="{StaticResource Fg3}" />
+                    <Slider x:Name="SizeSlider" Width="120" Minimum="110" Maximum="260" VerticalAlignment="Center" Margin="0,0,0,6" ValueChanged="Size_Changed" ToolTip="{core:T Lib.PosterSize}" />
+                </WrapPanel>
+                <ItemsControl x:Name="Letters" Margin="0,4,0,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding}" Style="{StaticResource Ghost}" Padding="7,2" FontSize="12" Click="Letter_Click" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <Grid>
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" ScrollChanged="Scroller_ScrollChanged" PanningMode="VerticalOnly">
+                <StackPanel Margin="22,0,22,30">
+                    <ItemsControl x:Name="Grid" ItemTemplate="{StaticResource PosterCard}" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" Margin="20" Visibility="Collapsed" />
+                    <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="3" Width="200" Margin="20" Visibility="Collapsed" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Page>
