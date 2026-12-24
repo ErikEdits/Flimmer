@@ -5,6 +5,72 @@ Es gibt keinen eigenen Server: Du meldest dich mit deinem Jellyfin-Konto an, per
 Zusätzlich gibt es das Server-Plugin **Flimmer Companion**. Es liefert Trailer aus offiziellen Quellen,
 den Kalender (TMDb), Statistiken, Discord-Bilder und den Abgleich von Einstellungen und Offline-Wiedergaben.
 
+## Installation – Schritt für Schritt
+
+### Schritt 1: Plugin auf dem Jellyfin-Server installieren
+
+Das Plugin ist freiwillig. Flimmer läuft auch ohne, dann fehlen aber Trailer, Kalender, Statistik,
+Discord-Bilder und der Abgleich der Einstellungen. Du brauchst dafür ein **Admin-Konto** auf deinem Jellyfin-Server.
+
+1. Jellyfin im Browser öffnen und als Admin anmelden.
+2. **Dashboard** öffnen (Menü oben links → *Dashboard*).
+3. Links auf **Plugins** gehen, dann auf **Repositorys** (in manchen Versionen: Zahnrad im Reiter *Katalog*).
+4. Auf **+** (Hinzufügen) klicken und eintragen:
+   - **Name:** `Flimmer`
+   - **Adresse (URL):**
+     ```
+     https://raw.githubusercontent.com/ErikEdits/Flimmer/main/server-plugin/manifest.json
+     ```
+5. Speichern. Danach im **Katalog** nach **Flimmer Companion** suchen, anklicken und **Installieren**.
+6. **Jellyfin neu starten**: Dashboard → *Neustart*, oder über das Jellyfin-Symbol im Tray → *Restart*.
+7. Prüfen: Unter *Plugins → Meine Plugins* steht jetzt „Flimmer Companion 1.0.0.0“ als *Aktiv*.
+
+Neue Plugin-Versionen erscheinen danach automatisch im Katalog.
+
+**Ohne Repository (manuell):** Die ZIP-Datei vom
+[Release plugin-v1.0.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.0.0.0) herunterladen und entpacken.
+Den Inhalt nach `C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.0.0.0\` kopieren (braucht Admin-Rechte),
+dann Jellyfin neu starten.
+
+### Schritt 2: Plugin einstellen (optional)
+
+Dashboard → Plugins → **Flimmer Companion** anklicken:
+
+| Einstellung | Wofür |
+|---|---|
+| Eigener TMDb-API-Schlüssel | Leer lassen = Jellyfins eingebauter TMDb-Zugang wird benutzt (reicht normalerweise). |
+| Discord-Anwendungs-ID | Damit in Discord „schaut *Serie* auf Jellyfin“ mit Titelbild erscheint (siehe unten). |
+| Jellyseerr-Adresse | Falls du Jellyseerr nutzt. |
+| Kalender: Tage im Voraus | Standard 30, höchstens 90. |
+| Trailer / Kalender / Statistiken | einzeln abschaltbar. |
+
+**Discord-Anwendungs-ID besorgen:**
+
+1. <https://discord.com/developers/applications> öffnen und mit deinem Discord-Konto anmelden.
+2. **New Application** anlegen und als Namen `Jellyfin` eingeben. Den Namen zeigt Discord nachher als „Schaut Jellyfin“ an.
+3. Die **Application ID** kopieren und im Plugin eintragen. Bilder musst du nicht hochladen, die Poster kommen automatisch.
+4. In Flimmer unter *Einstellungen → Allgemein* ist „Discord-Status“ an, sobald die Discord-App am PC läuft.
+
+### Schritt 3: Flimmer auf dem PC starten
+
+Einen fertigen Installer gibt es noch nicht. Bis dahin baust du Flimmer selbst, das dauert etwa 5 Minuten:
+
+1. Das **.NET 10 SDK** installieren: <https://dotnet.microsoft.com/download/dotnet/10.0>
+2. Dieses Repository herunterladen: grüner Knopf **Code → Download ZIP** und entpacken, oder `git clone https://github.com/ErikEdits/Flimmer.git`.
+3. Den Player holen:
+   - Von <https://github.com/shinchiro/mpv-winbuild-cmake/releases> die Datei `mpv-dev-x86_64-….7z` laden und entpacken.
+   - Die `libmpv-2.dll` daraus nach `client\third_party\mpv\libmpv-2.dll` legen.
+4. Im Ordner `client\Flimmer` bauen und starten:
+   ```powershell
+   dotnet build -c Release
+   .\bin\Release\net10.0-windows10.0.19041.0\Flimmer.exe
+   ```
+5. Beim ersten Start:
+   - Flimmer sucht deinen Server im Heimnetz. Sonst gibst du die Adresse ein, z. B. `192.168.178.20:8096`.
+   - Dann mit deinem Jellyfin-Konto anmelden: Benutzername und Passwort, oder **Quick Connect**. Dafür in einer anderen angemeldeten Jellyfin-App den angezeigten Code eingeben.
+
+Unter *Einstellungen → Info* siehst du, ob das Plugin erkannt wurde („Flimmer Companion 1.0.0.0 ✓“).
+
 ## Ordner
 
 | Ordner | Inhalt |
@@ -84,4 +150,3 @@ Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMME
 
 - Musik (Fragen 151–165), Live-TV, Fotos, Bücher, SyncPlay
 - Installer und Auto-Update über GitHub-Releases (Code für das Update ist schon da)
-- Das Plugin-Repository für Jellyfin: `https://raw.githubusercontent.com/ErikEdits/Flimmer/main/server-plugin/manifest.json`

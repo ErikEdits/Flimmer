@@ -32,7 +32,7 @@ Updates erscheinen danach automatisch im Katalog.
 
 ## Manuell installieren
 
-1. `dist\flimmer-companion_1.0.0.0.zip` entpacken (oder selbst bauen, siehe unten).
+1. `flimmer-companion_1.0.0.0.zip` vom [Release plugin-v1.0.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.0.0.0) herunterladen und entpacken (oder selbst bauen, siehe unten).
 2. Den Inhalt (`Jellyfin.Plugin.Flimmer.dll` + `meta.json`) in einen neuen Ordner kopieren:
    ```
    C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.0.0.0\
