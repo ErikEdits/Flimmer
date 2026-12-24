@@ -86,7 +86,10 @@ public sealed class SyncPlayPage : MusicPage
             line.Children.Add(t);
             _content.Children.Add(line);
         }
-        _content.Children.Add(MusicUi.TextButton(Loc.T("Pod.Refresh"), () => _ = BuildAsync(), glyph: "\uE72C"));
+        var refresh = MusicUi.TextButton(Loc.T("Sync.Refresh"), () => _ = BuildAsync(), glyph: "\uE72C");
+        refresh.HorizontalAlignment = HorizontalAlignment.Left;
+        refresh.Margin = new Thickness(0, 10, 0, 0);
+        _content.Children.Add(refresh);
     }
 
     private async Task Do(Func<Task> a)
