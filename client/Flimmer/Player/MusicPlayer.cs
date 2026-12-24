@@ -26,6 +26,7 @@ public static class MusicPlayer
 
     // reporting state of the song that is playing
     private static string? _reportedId;
+    private static double _resumeAt; // podcast: seek here once the file is loaded
     private static DateTime _startedUtc;
     private static double _listened, _lastPos;
 
@@ -107,6 +108,12 @@ public static class MusicPlayer
                 break;
             case "duration":
                 Duration = v as double? ?? Duration;
+                if (_resumeAt > 0 && v is double d && d > _resumeAt + 5)
+                {
+                    var r = _resumeAt;
+                    _resumeAt = 0;
+                    Seek(r);
+                }
                 break;
             case "pause":
                 Paused = v as bool? ?? false;
@@ -171,6 +178,7 @@ public static class MusicPlayer
 
     private static string? UrlFor(BaseItem i)
     {
+        if (Podcasts.IsPodcast(i)) return Podcasts.UrlFor(i);
         var local = OfflineStore.Playable(i.Id);
         if (local != null) return local.FilePath;
         if (AppState.IsOnline && AppState.Api != null) return AppState.Api.AudioStreamUrl(i.Id);
@@ -281,6 +289,21 @@ public static class MusicPlayer
 
     /// <summary>Called when a video starts.</summary>
     public static void Pause() => SetPaused(true);
+
+    /// <summary>Remote control from another Jellyfin app.</summary>
+    public static void Remote(string command, long? seekTicks)
+    {
+        switch (command)
+        {
+            case "Stop": Stop(); break;
+            case "Pause": SetPaused(true); break;
+            case "Unpause": SetPaused(false); break;
+            case "PlayPause": SetPaused(!Paused); break;
+            case "NextTrack": Next(); break;
+            case "PreviousTrack": Previous(); break;
+            case "Seek" when seekTicks is long t: Seek(t / (double)TimeSpan.TicksPerSecond); break;
+        }
+    }
 
     public static void Next()
     {
@@ -525,6 +548,12 @@ public static class MusicPlayer
         _reportedId = item.Id;
         _startedUtc = DateTime.UtcNow;
         _listened = 0;
+        if (Podcasts.IsPodcast(item))
+        {
+            // podcasts are not on the Jellyfin server: continue where it was left
+            _resumeAt = Podcasts.Position(item.Id) is { Played: false, Seconds: > 5 } p ? p.Seconds : 0;
+            return;
+        }
         if (!AppState.IsOnline || AppState.Api == null) return;
         _ = Safe(() => AppState.Api.ReportStartAsync(new
         {
@@ -535,6 +564,11 @@ public static class MusicPlayer
 
     private static Task ReportProgressAsync(string evt)
     {
+        if (Current is { } pc && Podcasts.IsPodcast(pc) && _reportedId == pc.Id)
+        {
+            if (Position > 5 && _resumeAt == 0) Podcasts.SavePosition(pc.Id, Position, false, save: evt != "timeupdate");
+            return Task.CompletedTask;
+        }
         if (_reportedId == null || !AppState.IsOnline || AppState.Api == null) return Task.CompletedTask;
         return Safe(() => AppState.Api.ReportProgressAsync(new
         {
@@ -552,6 +586,13 @@ public static class MusicPlayer
         var runtime = item?.RunTimeTicks ?? (long)(Duration * TimeSpan.TicksPerSecond);
         var pos = natural ? runtime : (long)(Position * TimeSpan.TicksPerSecond);
         var played = natural || (runtime > 0 && pos >= runtime * 0.9);
+        if (item != null && Podcasts.IsPodcast(item))
+        {
+            // played: to the end, or (long episodes) less than 30 s left, i.e. only the outro is missing
+            var nearEnd = Duration > 0 && (Position >= Duration * 0.97 || (Duration > 600 && Duration - Position < 30));
+            if (played || nearEnd || Position > 5) Podcasts.SavePosition(id, Position, natural || nearEnd);
+            return;
+        }
         var listened = _listened;
         var started = _startedUtc;
         _ = Task.Run(async () =>

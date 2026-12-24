@@ -545,7 +545,8 @@ public sealed class NowPlayingPage : Page
 
     private void AlbumClick(object s, RoutedEventArgs e)
     {
-        if (MusicPlayer.Current is { AlbumId: { } id } c) Nav.Go(new AlbumPage(new BaseItem { Id = id, Type = "MusicAlbum", Name = c.Album ?? "" }));
+        if (MusicPlayer.Current is { PodcastFeed: { } feed }) Nav.Go(new PodcastPage(feed));
+        else if (MusicPlayer.Current is { AlbumId: { } id } c) Nav.Go(new AlbumPage(new BaseItem { Id = id, Type = "MusicAlbum", Name = c.Album ?? "" }));
     }
 
     private void BuildTabs()

@@ -67,6 +67,12 @@
                         <RadioButton x:Name="NavCalendar" Style="{StaticResource Nav}" GroupName="nav" Click="NavCalendar_Click">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Calendar}" /></StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavPodcasts" Style="{StaticResource Nav}" GroupName="nav" Click="NavPodcasts_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Podcasts}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavSync" Style="{StaticResource Nav}" GroupName="nav" Click="NavSync_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE716;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Sync}" /></StackPanel>
+                        </RadioButton>
                         <RadioButton x:Name="NavDownloads" Style="{StaticResource Nav}" GroupName="nav" Click="NavDownloads_Click">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Downloads}" /><TextBlock x:Name="DownloadBadge" Margin="8,0,0,0" Foreground="{StaticResource Teal}" /></StackPanel>
                         </RadioButton>

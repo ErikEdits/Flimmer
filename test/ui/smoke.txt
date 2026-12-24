@@ -1,0 +1,7 @@
+size:1400x860
+wait:3
+snap:out/home.png
+page:music
+wait:2
+snap:out/music.png
+exit

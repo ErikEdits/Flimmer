@@ -16,8 +16,11 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
+using MediaBrowser.Controller.SyncPlay;
 using MediaBrowser.Model.Activity;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Session;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -38,6 +41,7 @@ public class FlimmerController : ControllerBase
 
     private const int MaxOfflineBytes = 2 * 1024 * 1024;
     private const int MaxCalendarDays = 90;
+    private const int MaxChatBodyBytes = 16 * 1024;
     private const double TicksPerHour = TimeSpan.TicksPerHour;
 
     private readonly IUserManager _userManager;
@@ -46,6 +50,9 @@ public class FlimmerController : ControllerBase
     private readonly IActivityManager _activityManager;
     private readonly TmdbService _tmdb;
     private readonly FlimmerStore _store;
+    private readonly ChatService _chat;
+    private readonly ISessionManager _sessionManager;
+    private readonly ISyncPlayManager _syncPlayManager;
     private readonly ILogger<FlimmerController> _logger;
 
     /// <summary>Initializes a new instance of the <see cref="FlimmerController"/> class.</summary>
@@ -55,6 +62,9 @@ public class FlimmerController : ControllerBase
     /// <param name="activityManager">Activity log.</param>
     /// <param name="tmdb">TMDb service.</param>
     /// <param name="store">Plugin file store.</param>
+    /// <param name="chat">SyncPlay chat store.</param>
+    /// <param name="sessionManager">Session manager.</param>
+    /// <param name="syncPlayManager">SyncPlay manager.</param>
     /// <param name="logger">Logger.</param>
     public FlimmerController(
         IUserManager userManager,
@@ -63,6 +73,9 @@ public class FlimmerController : ControllerBase
         IActivityManager activityManager,
         TmdbService tmdb,
         FlimmerStore store,
+        ChatService chat,
+        ISessionManager sessionManager,
+        ISyncPlayManager syncPlayManager,
         ILogger<FlimmerController> logger)
     {
         _userManager = userManager;
@@ -71,6 +84,9 @@ public class FlimmerController : ControllerBase
         _activityManager = activityManager;
         _tmdb = tmdb;
         _store = store;
+        _chat = chat;
+        _sessionManager = sessionManager;
+        _syncPlayManager = syncPlayManager;
         _logger = logger;
     }
 
@@ -101,6 +117,11 @@ public class FlimmerController : ControllerBase
         }
 
         features.Add("offlinePlayback");
+        if (c.EnableChat)
+        {
+            features.Add("chat");
+        }
+
         var v = typeof(Plugin).Assembly.GetName().Version ?? new Version(1, 0, 0);
         return Json(new
         {
@@ -536,6 +557,97 @@ public class FlimmerController : ControllerBase
         return Json(new { accepted = added.Count });
     }
 
+    /// <summary>Chat messages of a SyncPlay group the calling user is in.</summary>
+    /// <param name="groupId">SyncPlay group id.</param>
+    /// <param name="since">Only messages with a greater id (default 0 = all).</param>
+    /// <returns>Messages, oldest first.</returns>
+    [HttpGet("Chat/{groupId}")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public ActionResult GetChat([FromRoute] Guid groupId, [FromQuery] long? since)
+    {
+        if (!Config.EnableChat)
+        {
+            return FeatureDisabled("chat");
+        }
+
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var denied = CheckGroupMember(user, groupId, out _);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        return Json(_chat.Get(groupId, Math.Max(since ?? 0, 0)));
+    }
+
+    /// <summary>Posts a chat message to a SyncPlay group the calling user is in.</summary>
+    /// <param name="groupId">SyncPlay group id.</param>
+    /// <returns>The stored message.</returns>
+    [HttpPost("Chat/{groupId}")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public async Task<ActionResult> PostChat([FromRoute] Guid groupId)
+    {
+        if (!Config.EnableChat)
+        {
+            return FeatureDisabled("chat");
+        }
+
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var (body, tooLarge) = await ReadBodyAsync(MaxChatBodyBytes).ConfigureAwait(false);
+        if (tooLarge)
+        {
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "Message is too large." });
+        }
+
+        string? raw = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return BadRequest(new { error = "Body must be a JSON object { \"text\": \"...\" }." });
+            }
+
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, "text", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    raw = prop.Value.GetString();
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new { error = "Body is not valid JSON." });
+        }
+
+        var text = ChatService.CleanText(raw);
+        if (text.Length == 0)
+        {
+            return BadRequest(new { error = "Text is empty." });
+        }
+
+        var denied = CheckGroupMember(user, groupId, out var group);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var msg = _chat.Add(groupId, user.Id, user.Username, text);
+        NotifyGroup(group!, user.Id, msg);
+        return Json(msg);
+    }
+
     private async Task<IReadOnlyList<CalendarEntry>> CalendarForSeriesAsync(Series series, User user, DateTime from, DateTime to, CancellationToken ct)
     {
         var schedule = await _tmdb.GetScheduleAsync(series, ct).ConfigureAwait(false);
@@ -631,6 +743,92 @@ public class FlimmerController : ControllerBase
 
     private ObjectResult FeatureDisabled(string feature)
         => NotFound(new { error = $"Feature '{feature}' is disabled on this server." });
+
+    /// <summary>Null if the user is a participant of the SyncPlay group, otherwise the error result.</summary>
+    private ActionResult? CheckGroupMember(User user, Guid groupId, out MediaBrowser.Model.SyncPlay.GroupInfoDto? group)
+    {
+        group = null;
+        var session = CurrentSession(user);
+        if (session is not null)
+        {
+            group = _syncPlayManager.GetGroup(session, groupId);
+        }
+
+        if (group is null)
+        {
+            return NotFound(new { error = "SyncPlay group not found." });
+        }
+
+        if (!group.Participants.Contains(user.Username, StringComparer.OrdinalIgnoreCase))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "You are not in this SyncPlay group." });
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Best effort: shows the message as a Jellyfin "DisplayMessage" on the other sessions of the group's users
+    /// (e.g. jellyfin-web, which has no chat of its own). Flimmer clients poll the chat anyway.
+    /// </summary>
+    private void NotifyGroup(MediaBrowser.Model.SyncPlay.GroupInfoDto group, Guid senderId, ChatMessage msg)
+    {
+        try
+        {
+            var names = new HashSet<string>(group.Participants, StringComparer.OrdinalIgnoreCase);
+            var ownDevice = ClaimValue("Jellyfin-DeviceId");
+            var targets = _sessionManager.Sessions
+                .Where(s => s.IsActive && !s.UserId.Equals(Guid.Empty) && names.Contains(s.UserName ?? string.Empty))
+                .Where(s => !(s.UserId.Equals(senderId) && string.Equals(s.DeviceId, ownDevice, StringComparison.Ordinal)))
+                .Where(s => s.SessionControllers.Any(c => c.IsSessionActive))
+                .Select(s => s.Id)
+                .ToList();
+            if (targets.Count == 0)
+            {
+                return;
+            }
+
+            var command = new MessageCommand
+            {
+                Header = msg.UserName,
+                Text = msg.Text,
+                TimeoutMs = 8000
+            };
+            foreach (var id in targets)
+            {
+                _ = SendQuietlyAsync(id, command);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Flimmer: chat notification failed");
+        }
+    }
+
+    private async Task SendQuietlyAsync(string sessionId, MessageCommand command)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await _sessionManager.SendMessageCommand(null!, sessionId, command, cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Flimmer: chat notification to session {Session} failed", sessionId);
+        }
+    }
+
+    /// <summary>The calling device's session (or any active session of the user).</summary>
+    private SessionInfo? CurrentSession(User user)
+    {
+        var device = ClaimValue("Jellyfin-DeviceId");
+        var mine = _sessionManager.Sessions.Where(s => s.UserId.Equals(user.Id)).ToList();
+        return mine.FirstOrDefault(s => string.Equals(s.DeviceId, device, StringComparison.Ordinal))
+            ?? mine.OrderByDescending(s => s.LastActivityDate).FirstOrDefault();
+    }
+
+    private string? ClaimValue(string type)
+        => User.Claims.FirstOrDefault(c => string.Equals(c.Type, type, StringComparison.OrdinalIgnoreCase))?.Value;
 
     private User? CurrentUser()
     {

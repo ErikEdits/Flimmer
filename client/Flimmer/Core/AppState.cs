@@ -18,6 +18,8 @@ public static class AppState
     public static UserPrefs Prefs { get; private set; } = new();
     public static FlimmerInfo? Plugin { get; private set; }
     public static bool IsAdmin => User?.IsAdmin == true;
+    /// <summary>May schedule and cancel live TV recordings.</summary>
+    public static bool CanRecord => User?.CanRecord == true || IsAdmin;
 
     private static bool _online;
     public static bool IsOnline => _online && !Device.ForceOffline;
@@ -93,6 +95,7 @@ public static class AppState
         u.Name = auth.User!.Name;
         u.ImageTag = auth.User.PrimaryImageTag;
         u.IsAdmin = auth.User.Policy?.IsAdministrator == true;
+        u.CanRecord = u.IsAdmin || auth.User.Policy?.EnableLiveTvManagement == true;
         u.ProtectedToken = Secret.Protect(auth.AccessToken ?? "");
         u.LastUsed = DateTime.UtcNow;
         Store.Save();
@@ -123,6 +126,7 @@ public static class AppState
             {
                 var me = await Api.GetMeAsync();
                 user.IsAdmin = me.Policy?.IsAdministrator == true;
+                user.CanRecord = user.IsAdmin || me.Policy?.EnableLiveTvManagement == true;
                 user.ImageTag = me.PrimaryImageTag;
                 Store.Save();
             }

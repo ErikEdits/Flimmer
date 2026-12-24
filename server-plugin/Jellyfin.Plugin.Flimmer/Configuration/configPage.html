@@ -12,7 +12,7 @@
                     <h2 class="sectionTitle">Flimmer Companion</h2>
                     <p>
                         Ergänzt den Windows-Client <b>Flimmer</b>: Einstellungen zwischen PCs synchronisieren, offizielle Trailer,
-                        Kalender mit kommenden Folgen, Bilder für Discord Rich Presence, Statistiken und offline geschaute Folgen.
+                        Kalender mit kommenden Folgen, Bilder für Discord Rich Presence, Statistiken, offline geschaute Folgen und ein Chat beim gemeinsamen Schauen.
                     </p>
 
                     <div class="inputContainer">
@@ -52,6 +52,13 @@
                             <span>Statistiken (geschaute Stunden, Genres, Monate)</span>
                         </label>
                     </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableChat" name="EnableChat" type="checkbox" is="emby-checkbox" />
+                            <span>Chat beim gemeinsamen Schauen (SyncPlay)</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Nachrichten liegen nur im Arbeitsspeicher (höchstens 200 pro Gruppe, 12 Stunden) und gehen beim Neustart verloren.</div>
+                    </div>
 
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
@@ -66,7 +73,7 @@
                 var pluginId = '0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1';
                 var textFields = ['TmdbApiKey', 'DiscordClientId', 'JellyseerrUrl'];
                 var numberFields = ['CalendarDaysAhead'];
-                var boolFields = ['EnableTrailers', 'EnableCalendar', 'EnableStats'];
+                var boolFields = ['EnableTrailers', 'EnableCalendar', 'EnableStats', 'EnableChat'];
                 var page = document.querySelector('#flimmerConfigPage');
 
                 page.addEventListener('pageshow', function () {

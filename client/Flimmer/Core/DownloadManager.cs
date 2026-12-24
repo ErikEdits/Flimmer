@@ -39,11 +39,13 @@ public static class DownloadManager
         if (OfflineStore.Get(item.Id) is { State: not DownloadState.Failed }) return;
         var full = item.MediaSources.Count > 0 ? item : await api.GetItemAsync(item.Id);
         var source = full.MediaSources.FirstOrDefault();
+        var isBook = full.Type == "Book";
+        if (isBook) source ??= new MediaSource { Id = full.Id, Path = full.Path, Container = full.Container };
         if (source == null) throw new ApiException(Loc.T("Dl.NoMedia"));
 
         quality ??= AppState.Prefs.DownloadQuality;
         var isAudio = full.Type == "Audio";
-        if (isAudio) quality = "original"; // songs are small, and mpv plays every format
+        if (isAudio || isBook) quality = "original"; // songs and books: always the file itself
         var ext = quality == "original" ? (Path.GetExtension(source.Path ?? "") is { Length: > 1 } e ? e : "." + (source.Container ?? "mkv").Split(',')[0]) : ".mkv";
         var folder = TargetFolder(full);
         var file = Path.Combine(folder, Sanitize(FileTitle(full)) + ext);
@@ -258,7 +260,7 @@ public static class DownloadManager
             if (e.TotalBytes == 0 || !original) e.TotalBytes = have;
             File.Move(part, e.FilePath, true);
 
-            if (AppState.Prefs.DownloadSubtitles && e.Item.Type != "Audio") await DownloadSubtitlesAsync(api, e, ct);
+            if (AppState.Prefs.DownloadSubtitles && e.Item.Type is not "Audio" and not "Book") await DownloadSubtitlesAsync(api, e, ct);
 
             OfflineStore.Mutate(d => { e.State = DownloadState.Done; e.DoneUtc = DateTime.UtcNow; e.BytesDone = e.TotalBytes; });
             Log.Info($"Download done: {e.Item.Name}");
@@ -343,6 +345,8 @@ public static class DownloadManager
         var server = Sanitize(AppState.Server?.Name ?? "Jellyfin");
         if (item.Type == "Audio")
             return Paths.Ensure(Path.Combine(root, server, "Musik", Sanitize(item.AlbumArtist ?? item.Artists?.FirstOrDefault() ?? "Unbekannt"), Sanitize(item.Album ?? "Album")));
+        if (item.Type == "Book")
+            return Paths.Ensure(Path.Combine(root, server, "Buecher", Sanitize(item.People.FirstOrDefault(p => p.Type is "Author" or "Writer")?.Name ?? item.AlbumArtist ?? "Unbekannt")));
         if (item.IsEpisode)
             return Paths.Ensure(Path.Combine(root, server, "Serien", Sanitize(item.SeriesName ?? "Serie"), Sanitize(item.SeasonName ?? $"Staffel {item.ParentIndexNumber}")));
         return Paths.Ensure(Path.Combine(root, server, "Filme", Sanitize(item.Name + (item.ProductionYear is int y ? $" ({y})" : ""))));

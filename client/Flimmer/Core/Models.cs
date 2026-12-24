@@ -25,6 +25,7 @@ public sealed class UserDto
 public sealed class UserPolicy
 {
     public bool IsAdministrator { get; set; }
+    public bool EnableLiveTvManagement { get; set; }
     public bool EnableContentDownloading { get; set; } = true;
 }
 
@@ -119,6 +120,8 @@ public sealed class MediaSource
     public bool SupportsDirectStream { get; set; }
     public bool SupportsTranscoding { get; set; }
     public string? TranscodingUrl { get; set; }
+    public string? LiveStreamId { get; set; }
+    public bool IsInfiniteStream { get; set; }
     public List<MediaStream> MediaStreams { get; set; } = new();
     public int? DefaultAudioStreamIndex { get; set; }
     public int? DefaultSubtitleStreamIndex { get; set; }
@@ -209,6 +212,35 @@ public sealed class BaseItem
     public List<NameIdPair>? ArtistItems { get; set; }
     public List<NameIdPair>? AlbumArtists { get; set; }
     public bool? HasLyrics { get; set; }
+    public string? PodcastFeed { get; set; }
+    // photos
+    public string? CameraMake { get; set; }
+    public string? CameraModel { get; set; }
+    public double? ExposureTime { get; set; }
+    public double? FocalLength { get; set; }
+    public double? Aperture { get; set; }
+    public int? IsoSpeedRating { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string? Path { get; set; }
+    public string? Container { get; set; }
+    public double? PrimaryImageAspectRatio { get; set; }
+    // live TV
+    public string? ChannelName { get; set; }
+    public string? ChannelNumber { get; set; }
+    public string? Number { get; set; }
+    public string? ChannelPrimaryImageTag { get; set; }
+    public BaseItem? CurrentProgram { get; set; }
+    public DateTime? StartDate { get; set; }
+    public string? EpisodeTitle { get; set; }
+    public string? TimerId { get; set; }
+    public string? SeriesTimerId { get; set; }
+    public bool? IsLive { get; set; }
+    public bool? IsNews { get; set; }
+    public bool? IsKids { get; set; }
+    public bool? IsSports { get; set; }
+    public bool? IsMovie { get; set; }
+    [JsonPropertyName("IsSeries")] public bool? IsSeriesProgram { get; set; }
     public string? ChannelId { get; set; }
     public bool? IsFolder { get; set; }
     public string? MediaType { get; set; }

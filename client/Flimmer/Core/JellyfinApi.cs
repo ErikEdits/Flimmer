@@ -290,7 +290,7 @@ public sealed class JellyfinApi : IDisposable
         (await GetItemsAsync($"personIds={personId}&recursive=true&includeItemTypes=Movie,Series&sortBy=ProductionYear,SortName&sortOrder=Descending&fields={DefaultFields}", ct)).Items;
 
     public async Task<List<BaseItem>> SearchAsync(string term, CancellationToken ct = default) =>
-        (await GetItemsAsync($"searchTerm={Uri.EscapeDataString(term)}&recursive=true&includeItemTypes=Movie,Series,Episode,BoxSet,MusicAlbum,Audio,MusicArtist&limit=60&fields={DefaultFields}", ct)).Items;
+        (await GetItemsAsync($"searchTerm={Uri.EscapeDataString(term)}&recursive=true&includeItemTypes=Movie,Series,Episode,BoxSet,MusicAlbum,Audio,MusicArtist,Book,PhotoAlbum,Photo,TvChannel&limit=60&fields={DefaultFields}", ct)).Items;
 
     public async Task<List<BaseItem>> SearchPeopleAsync(string term, CancellationToken ct = default) =>
         (await GetAsync<ItemsResult>($"/Persons?userId={UserId}&searchTerm={Uri.EscapeDataString(term)}&limit=20", ct)).Items;

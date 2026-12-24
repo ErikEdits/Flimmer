@@ -12,7 +12,7 @@
     <RootNamespace>Flimmer</RootNamespace>
     <AssemblyName>Flimmer</AssemblyName>
     <ApplicationIcon>Assets\flimmer.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
     <Product>Flimmer</Product>
     <Company>ErikEdits</Company>
@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
   <ItemGroup>

@@ -34,6 +34,22 @@ public static class Nav
             case "CollectionFolder" or "UserView" when item.CollectionType == "music":
                 Go(new MusicLibraryPage(item));
                 break;
+            case "CollectionFolder" or "UserView" when item.CollectionType is "homevideos" or "photos":
+            case "PhotoAlbum":
+                Go(new PhotoLibraryPage(item));
+                break;
+            case "CollectionFolder" or "UserView" when item.CollectionType == "livetv":
+                Go(new LiveTvPage(item));
+                break;
+            case "Photo":
+                _ = PhotoViewer.OpenSingleAsync(item);
+                break;
+            case "Book":
+                Go(new BookPage(item));
+                break;
+            case "TvChannel" or "Program":
+                Go(new LiveTvPage(null));
+                break;
             case "CollectionFolder":
             case "UserView":
             case "Folder":
@@ -50,6 +66,9 @@ public static class Nav
                 break;
             case "Audio":
                 Play(item);
+                break;
+            case "PodcastEpisode" when item.PodcastFeed != null:
+                Go(new PodcastPage(item.PodcastFeed));
                 break;
             case "Person":
                 Go(new LibraryPage(person: item));
@@ -72,6 +91,8 @@ public static class Nav
                 case "Audio": await Player.MusicPlayer.PlayAsync(new[] { item }); return;
                 case "MusicAlbum": await Player.MusicPlayer.PlayAlbumAsync(item); return;
                 case "MusicArtist": await Player.MusicPlayer.PlayAlbumAsync(item, shuffle: true); return;
+                case "Book": BookReader.Open(item); return;
+                case "Photo": await PhotoViewer.OpenSingleAsync(item); return;
             }
             if (item.Type is "BoxSet" or "CollectionFolder" or "Person")
             {

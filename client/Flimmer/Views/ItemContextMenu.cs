@@ -149,7 +149,7 @@ public static class ItemActions
             await DownloadManager.EnqueueManyAsync(targets, "original");
             return;
         }
-        else if (item.Type == "Audio")
+        else if (item.Type is "Audio" or "Book")
         {
             await DownloadManager.EnqueueAsync(item, "original");
             return;

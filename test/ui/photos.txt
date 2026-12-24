@@ -1,0 +1,16 @@
+size:1400x860
+wait:3
+page:photos
+wait:3
+snap:out/photos-folders.png
+page:photos:timeline
+wait:3
+snap:out/photos-timeline.png
+page:photo:Leuchtturm
+wait:3
+snap:out/photo-viewer.png
+key:I
+key:Right
+wait:2
+snap:out/photo-viewer-info.png
+exit

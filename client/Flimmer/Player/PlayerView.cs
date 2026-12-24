@@ -83,8 +83,19 @@ public sealed class PlayerView : Grid
     /// <summary>Text for the main window title while playing.</summary>
     private string Title { set => _win.Title = value; }
 
-    public PlayerView(List<BaseItem> queue, long startTicks)
+    /// <summary>Started by SyncPlay: the group decides about pause, play and seek.</summary>
+    public bool SyncControlled { get; }
+    public string? ItemId => _entry?.Item.Id;
+    public double PositionSeconds => _pos;
+    public bool IsPaused => _paused;
+    public bool IsReady => _fileLoaded && !_buffering;
+    public void SyncSetPaused(bool paused) => _mpv?.Set("pause", paused);
+    public void SyncSeek(double sec) => _mpv?.Command("seek", Math.Max(0, sec).ToString("0.###", CultureInfo.InvariantCulture), "absolute+exact");
+    private Views.ChatPanel? _chat;
+
+    public PlayerView(List<BaseItem> queue, long startTicks, bool syncControlled = false)
     {
+        SyncControlled = syncControlled;
         _queue = queue;
         _startTicks = startTicks;
         _win = (MainWindow)Application.Current.MainWindow;
@@ -95,6 +106,11 @@ public sealed class PlayerView : Grid
         {
             if (_ui != null) return; // re-parented (mini player) – already running
             _win.TaskbarItemInfo = BuildTaskbar();
+            if (SyncControlled)
+            {
+                SyncPlay.ChatReceived += OnSyncChat;
+                SyncPlay.Notice += OnSyncNotice;
+            }
             _ui = new ControlsOverlay(this, _win);
             SyncOverlay();
             _ui.Show();
@@ -249,7 +265,7 @@ public sealed class PlayerView : Grid
 
         // Prebuffer: start paused, let mpv fill its cache, then start after StartDelaySeconds (not for local files)
         // (no waiting when the episode was already preloaded)
-        var delay = _entry.IsLocal || usePrefetch ? 0 : Math.Clamp(AppState.Prefs.StartDelaySeconds, 0, 120);
+        var delay = _entry.IsLocal || usePrefetch || SyncControlled ? 0 : Math.Clamp(AppState.Prefs.StartDelaySeconds, 0, 120);
         _prebuffering = delay > 0;
         _prebufferUntil = DateTime.UtcNow.AddSeconds(delay);
         _mpv.Set("pause", true);
@@ -278,7 +294,8 @@ public sealed class PlayerView : Grid
             _mpv.Command("sub-add", url, "auto", title ?? lang ?? "extern", lang ?? "");
         SelectTracks();
         _ui.VolumeSlider.Maximum = Math.Clamp(AppState.Prefs.MaxVolume, 100, 300);
-        if (!_prebuffering)
+        if (SyncControlled) HideBuffer(); // the group starts it (SyncPlay "Unpause")
+        else if (!_prebuffering)
         {
             HideBuffer();
             _mpv.Set("pause", false);
@@ -584,6 +601,11 @@ public sealed class PlayerView : Grid
     public void TogglePause()
     {
         if (_mpv == null) return;
+        if (SyncControlled && SyncPlay.InGroup)
+        {
+            _ = _paused ? SyncPlay.RequestUnpauseAsync() : SyncPlay.RequestPauseAsync();
+            return;
+        }
         if (_prebuffering)
         {
             _prebuffering = false;
@@ -597,6 +619,12 @@ public sealed class PlayerView : Grid
 
     public void SeekRelative(double sec)
     {
+        if (SyncControlled && SyncPlay.InGroup)
+        {
+            _ = SyncPlay.RequestSeekAsync(_pos + sec);
+            ShowOsd((sec > 0 ? "+" : "") + sec + " s");
+            return;
+        }
         _mpv?.Command("seek", sec.ToString(CultureInfo.InvariantCulture), "relative");
         ShowOsd((sec > 0 ? "+" : "") + sec + " s");
         _lastReport = DateTime.MinValue;
@@ -609,7 +637,12 @@ public sealed class PlayerView : Grid
         var w = _ui.SeekArea.ActualWidth;
         _ui.PlayedBar.Width = frac * w;
         _ui.Thumb.Margin = new Thickness(frac * w - 7, 0, 0, 0);
-        if (!dragging)
+        if (!dragging && SyncControlled && SyncPlay.InGroup)
+        {
+            _ = SyncPlay.RequestSeekAsync(frac * _dur);
+            _ui.PreviewBox.Visibility = Visibility.Collapsed;
+        }
+        else if (!dragging)
         {
             _mpv?.Command("seek", (frac * _dur).ToString("0.###", CultureInfo.InvariantCulture), "absolute");
             _lastReport = DateTime.MinValue;
@@ -707,10 +740,52 @@ public sealed class PlayerView : Grid
         _ = LoadAsync(_index - 1, 0);
     }
 
+    // ------------------------------------------------------------ watching together
+
+    /// <summary>Chat of the SyncPlay group at the right edge (key C).</summary>
+    public void ToggleChat()
+    {
+        if (_chat == null)
+        {
+            _chat = new Views.ChatPanel { Width = 320, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 60, 12, 110) };
+            Children.Add(_chat);
+            return;
+        }
+        _chat.Visibility = _chat.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        if (_chat.Visibility == Visibility.Visible) _chat.FocusInput();
+    }
+
+    private void OnSyncChat(ChatMessage m)
+    {
+        if (m.UserId == AppState.User?.Id) return;
+        Dispatcher.BeginInvoke(() => { if (_chat?.Visibility != Visibility.Visible) ShowOsd($"{m.UserName}: {(m.Text.Length > 80 ? m.Text[..80] + "…" : m.Text)}"); });
+    }
+
+    private void OnSyncNotice(string text) => Dispatcher.BeginInvoke(() => ShowOsd(text));
+
+    /// <summary>Commands from another Jellyfin app (remote control).</summary>
+    public void RemotePlaystate(string command, long? seekTicks)
+    {
+        switch (command)
+        {
+            case "Stop": Close(); break;
+            case "Pause": if (!_paused) TogglePause(); break;
+            case "Unpause": if (_paused) TogglePause(); break;
+            case "PlayPause": TogglePause(); break;
+            case "NextTrack": if (_index < _queue.Count - 1) PlayNext(user: true); break;
+            case "PreviousTrack": PlayPrevious(); break;
+            case "Seek" when seekTicks is long t:
+                if (SyncControlled && SyncPlay.InGroup) _ = SyncPlay.RequestSeekAsync(t / (double)TimeSpan.TicksPerSecond);
+                else SyncSeek(t / (double)TimeSpan.TicksPerSecond);
+                break;
+        }
+    }
+
     private void OnEnded()
     {
         if (!_eof || _closing) return;
         _ = ReportStopAsync();
+        if (SyncControlled && SyncPlay.InGroup) { SyncPlay.OnTargetEnded(); ShowControls(); return; }
         if (_index < _queue.Count - 1 && AppState.Prefs.AutoPlayNext && !_nextCancelled) PlayNext(user: false);
         else ShowControls();
     }
@@ -901,6 +976,7 @@ public sealed class PlayerView : Grid
             return;
         }
         if (key is Key.K or Key.MediaPlayPause) action = "PlayPause";
+        if (key == Key.C && SyncControlled && SyncPlay.InGroup) { ToggleChat(); e.Handled = true; return; }
         if (key == Key.J) action = "SeekBack";
         if (key == Key.L) action = "SeekForward";
         if (key == Key.MediaNextTrack) action = "Next";
@@ -1068,11 +1144,12 @@ public sealed class PlayerView : Grid
         ItemId = Current.Id,
         MediaSourceId = _entry?.MediaSourceId,
         PlaySessionId = _entry?.PlaySessionId,
+        LiveStreamId = _entry?.LiveStreamId,
         PositionTicks = (long)(_pos * TimeSpan.TicksPerSecond),
         IsPaused = _paused,
         IsMuted = _muted,
         VolumeLevel = (int)Math.Min(100, _volume),
-        CanSeek = true,
+        CanSeek = _entry?.IsLive != true,
         PlayMethod = _entry?.IsTranscode == true ? "Transcode" : "DirectPlay",
         EventName = evt,
         PlaybackStartTimeTicks = _sessionStartUtc.Ticks,
@@ -1104,6 +1181,16 @@ public sealed class PlayerView : Grid
         _stopped = true;
         var item = Current;
         var posTicks = (long)(_pos * TimeSpan.TicksPerSecond);
+        if (_entry.IsLive)
+        {
+            // live TV: only tell the server, so it closes the tuner; nothing to remember
+            if (AppState.IsOnline && AppState.Api != null)
+            {
+                try { await AppState.Api.ReportStoppedAsync(new { ItemId = item.Id, MediaSourceId = _entry.MediaSourceId, PlaySessionId = _entry.PlaySessionId, LiveStreamId = _entry.LiveStreamId, PositionTicks = posTicks }); }
+                catch (Exception ex) { Log.Warn("report stop (live): " + ex.Message); }
+            }
+            return;
+        }
         var runtime = item.RunTimeTicks ?? (long)(_dur * TimeSpan.TicksPerSecond);
         var played = _eof || (runtime > 0 && posTicks >= runtime * 0.9);
         var sent = false;
@@ -1152,6 +1239,8 @@ public sealed class PlayerView : Grid
     {
         if (_closing) return;
         _closing = true;
+        SyncPlay.ChatReceived -= OnSyncChat;
+        SyncPlay.Notice -= OnSyncNotice;
         Log.Info($"Player closed at {_pos:0} s");
         _tick.Stop();
         _hide.Stop();

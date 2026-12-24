@@ -241,7 +241,71 @@ def init():
     print("credentials:", CREDS)
 
 
-LIBRARIES = (("Filme", "movies", "Filme"), ("Serien", "tvshows", "Serien"), ("Musik", "music", "Musik"))
+LIBRARIES = (("Filme", "movies", "Filme"), ("Serien", "tvshows", "Serien"), ("Musik", "music", "Musik"),
+             ("Fotos", "homevideos", "Fotos"), ("Bücher", "books", "Buecher"))
+STREAM_PORT = 8199
+STREAM_PID = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jf-data", "streams.pid")
+
+
+def streams_start():
+    """Serves test/media/LiveTV on 127.0.0.1:8199 (the M3U tuner of the test server points there)."""
+    try:
+        with open(STREAM_PID, encoding="utf-8") as f:
+            pid = int(f.read())
+        if "http.server" in _cmdline(pid):
+            print("stream server already running, PID", pid)
+            return
+    except (OSError, ValueError):
+        pass
+    flags = 0x00000008 | 0x00000200 | 0x08000000
+    p = subprocess.Popen([sys.executable, "-I", "-m", "http.server", str(STREAM_PORT), "--bind", "127.0.0.1", "-d", os.path.join(MEDIA, "LiveTV")],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=flags)
+    with open(STREAM_PID, "w", encoding="utf-8") as f:
+        f.write(str(p.pid))
+    print("stream server on port", STREAM_PORT, "PID", p.pid)
+
+
+def streams_stop():
+    try:
+        with open(STREAM_PID, encoding="utf-8") as f:
+            pid = int(f.read())
+    except (OSError, ValueError):
+        print("stream server not started from here")
+        return
+    if "http.server" in _cmdline(pid):
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+        print("stopped stream server PID", pid)
+    os.remove(STREAM_PID)
+
+
+def livetv():
+    """Adds the M3U tuner + XMLTV guide (test/media/LiveTV) to the test server and refreshes the guide."""
+    wait_up()
+    streams_start()
+    token, _ = login("admin")
+    d = os.path.join(MEDIA, "LiveTV")
+    hosts = req("GET", "/System/Configuration/livetv", token=token).get("TunerHosts", [])
+    if not any(h.get("Type") == "m3u" for h in hosts):
+        req("POST", "/LiveTv/TunerHosts", {"Type": "m3u", "Url": os.path.join(d, "channels.m3u"), "FriendlyName": "Flimmer Test", "TunerCount": 3,
+                                            "ImportFavoritesOnly": False, "AllowHWTranscoding": False, "EnableStreamLooping": True}, token)
+        req("POST", "/LiveTv/ListingProviders", {"Type": "xmltv", "Path": os.path.join(d, "guide.xml"), "EnableAllTuners": True}, token,
+            {"validateListings": "false", "validateLogin": "false"})
+    tasks = req("GET", "/ScheduledTasks", token=token)
+    guide = next(t for t in tasks if t.get("Key") == "RefreshGuide")
+    req("POST", f"/ScheduledTasks/Running/{guide['Id']}", token=token)
+    for _ in range(120):
+        time.sleep(1)
+        t = req("GET", f"/ScheduledTasks/{guide['Id']}", token=token)
+        if t.get("State") == "Idle" and t.get("LastExecutionResult"):
+            break
+    tok, uid = login("user")
+    # the test user may schedule recordings (Jellyfin: "Allow Live TV recording management")
+    pol = req("GET", f"/Users/{uid}", token=token)["Policy"]
+    if not pol.get("EnableLiveTvManagement"):
+        pol["EnableLiveTvManagement"] = True
+        req("POST", f"/Users/{uid}/Policy", pol, token)
+    ch = req("GET", "/LiveTv/Channels", token=tok, params={"userId": uid})
+    print("live TV channels:", ", ".join(c["Name"] for c in ch.get("Items", [])))
 
 
 def add_missing_libraries():
@@ -290,5 +354,6 @@ def all_steps():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    {"setup": setup, "init": init, "show": show, "rescan": rescan, "libraries": add_missing_libraries, "copy": copy_plugin, "start": start,
+    {"setup": setup, "init": init, "show": show, "rescan": rescan, "libraries": add_missing_libraries, "livetv": livetv, "streams-start": streams_start,
+     "streams-stop": streams_stop, "copy": copy_plugin, "start": start,
      "stop": stop, "status": status, "restart": restart, "all": all_steps}[cmd]()

@@ -44,7 +44,8 @@ def main():
     HOME.mkdir(parents=True)
     env = dict(os.environ)
     env.update(FLIMMER_HOME=str(HOME), FLIMMER_TEST_SERVER="http://127.0.0.1:8198",
-               FLIMMER_TEST_USER=creds["user"]["name"], FLIMMER_TEST_PASS=creds["user"]["password"])
+               FLIMMER_TEST_USER=creds["user"]["name"], FLIMMER_TEST_PASS=creds["user"]["password"],
+               FLIMMER_TEST_ADMIN=creds["admin"]["name"], FLIMMER_TEST_ADMIN_PASS=creds["admin"]["password"])
     # downloads go into the throw-away profile, not into the user's Videos folder
     (HOME / "settings.json").write_text(json.dumps({"DownloadFolder": str(HOME / "downloads")}), encoding="utf-8")
 

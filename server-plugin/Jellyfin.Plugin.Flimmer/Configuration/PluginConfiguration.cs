@@ -27,4 +27,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether the stats endpoint is enabled.</summary>
     public bool EnableStats { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether the SyncPlay chat is enabled.</summary>
+    public bool EnableChat { get; set; } = true;
 }

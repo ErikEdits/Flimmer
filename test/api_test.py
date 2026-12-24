@@ -18,15 +18,16 @@ PLUGIN_ID = "0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1"
 RESULTS = []
 
 
-def call(method, path, token=None, body=None, raw_body=None, params=None):
-    """Returns (status, parsed json or text)."""
+def call(method, path, token=None, body=None, raw_body=None, params=None, device=None):
+    """Returns (status, parsed json or text). device: own DeviceId (= own Jellyfin session)."""
     url = jf.BASE + path
     if params:
         url += "?" + urllib.parse.urlencode(params)
     data = raw_body if raw_body is not None else (json.dumps(body).encode() if body is not None else None)
     r = urllib.request.Request(url, data=data, method=method)
     r.add_header("Content-Type", "application/json")
-    r.add_header("Authorization", jf.AUTH_HEADER + (f', Token="{token}"' if token else ""))
+    auth = jf.AUTH_HEADER if not device else jf.AUTH_HEADER.replace('DeviceId="flimmer-test-harness"', f'DeviceId="{device}"')
+    r.add_header("Authorization", auth + (f', Token="{token}"' if token else ""))
     try:
         with urllib.request.urlopen(r, timeout=180) as resp:
             status, content = resp.status, resp.read()
@@ -181,9 +182,46 @@ def main():
           and stats["moviesWatched"] >= 1 and stats["episodesWatched"] >= 2 and stats["totalHours"] > 0 and stats["offlineHours"] > 0
           and any(s["id"] == one_piece["Id"] for s in stats["topSeries"]), stats)
 
-    # --- 8 feature toggles (admin plugin config)
+    # --- 8 SyncPlay chat (user and admin each get an own device/session for this part)
+    check("GET /Flimmer/Info lists 'chat'", "chat" in call("GET", "/Flimmer/Info", token)[1]["features"])
+    c = jf.creds()
+    st, auth = call("POST", "/Users/AuthenticateByName", body={"Username": c["user"]["name"], "Pw": c["user"]["password"]}, device="flimmer-chat-user")
+    utok = auth["AccessToken"]
+    st, auth = call("POST", "/Users/AuthenticateByName", body={"Username": c["admin"]["name"], "Pw": c["admin"]["password"]}, device="flimmer-chat-admin")
+    atok = auth["AccessToken"]
+    call("POST", "/SyncPlay/Leave", utok, device="flimmer-chat-user")
+    st, _ = call("POST", "/SyncPlay/New", utok, {"GroupName": "Flimmer Chat Test"}, device="flimmer-chat-user")
+    st2, groups = call("GET", "/SyncPlay/List", utok, device="flimmer-chat-user")
+    group = next((g for g in groups or [] if g.get("GroupName") == "Flimmer Chat Test"), None) if isinstance(groups, list) else None
+    check("SyncPlay group created for the chat test", st in (200, 204) and group is not None, group)
+    gid = (group or {}).get("GroupId", "00000000-0000-0000-0000-000000000000")
+    msg_keys = ["id", "groupId", "userId", "userName", "text", "utc"]
+    st, m1 = call("POST", f"/Flimmer/Chat/{gid}", utok, {"text": "  Hallo zusammen! \u00fc  "}, device="flimmer-chat-user")
+    check("POST /Flimmer/Chat (1st message, trimmed)", st == 200 and keys_ok(m1, msg_keys) and m1["text"] == "Hallo zusammen! \u00fc"
+          and m1["userId"] == uid and m1["groupId"] == gid.replace("-", ""), m1)
+    st, m2 = call("POST", f"/Flimmer/Chat/{gid}", utok, {"text": "x" * 600}, device="flimmer-chat-user")
+    check("POST /Flimmer/Chat (2nd message, cut to 500 chars, id increases)", st == 200 and keys_ok(m2, msg_keys)
+          and len(m2["text"]) == 500 and m2["id"] > m1["id"], {k: m2.get(k) for k in ("id", "userName")} if isinstance(m2, dict) else m2)
+    st, msgs = call("GET", f"/Flimmer/Chat/{gid}", utok, params={"since": 0}, device="flimmer-chat-user")
+    check("GET /Flimmer/Chat?since=0 -> both, oldest first", st == 200 and isinstance(msgs, list)
+          and [m["id"] for m in msgs] == [m1["id"], m2["id"]], [{"id": m["id"], "text": m["text"][:20]} for m in msgs] if isinstance(msgs, list) else msgs)
+    st, msgs = call("GET", f"/Flimmer/Chat/{gid}", utok, device="flimmer-chat-user")
+    check("GET /Flimmer/Chat (no since) -> both", st == 200 and isinstance(msgs, list) and len(msgs) == 2, {"count": len(msgs) if isinstance(msgs, list) else msgs})
+    st, msgs = call("GET", f"/Flimmer/Chat/{gid}", utok, params={"since": m1["id"]}, device="flimmer-chat-user")
+    check("GET /Flimmer/Chat?since=<first id> -> only the 2nd", st == 200 and isinstance(msgs, list)
+          and [m["id"] for m in msgs] == [m2["id"]], [m["id"] for m in msgs] if isinstance(msgs, list) else msgs)
+    st, err = call("POST", f"/Flimmer/Chat/{gid}", utok, {"text": "   "}, device="flimmer-chat-user")
+    check("POST /Flimmer/Chat (empty text) -> 400", st == 400, {"status": st, "body": err})
+    st, err = call("POST", f"/Flimmer/Chat/{gid}", utok, {"nope": 1}, device="flimmer-chat-user")
+    check("POST /Flimmer/Chat (no text field) -> 400", st == 400, {"status": st})
+    st, err = call("GET", f"/Flimmer/Chat/{gid}", atok, device="flimmer-chat-admin")
+    check("GET /Flimmer/Chat (not in the group) -> 403", st == 403, {"status": st, "body": err})
+    st, err = call("GET", "/Flimmer/Chat/00000000000000000000000000000002", utok, device="flimmer-chat-user")
+    check("GET /Flimmer/Chat (unknown group) -> 404", st == 404, {"status": st})
+
+    # --- 9 feature toggles (admin plugin config)
     cfg = jf.req("GET", f"/Plugins/{PLUGIN_ID}/Configuration", token=admin)
-    check("GET plugin configuration (admin)", keys_ok(cfg, ["TmdbApiKey", "DiscordClientId", "JellyseerrUrl", "CalendarDaysAhead", "EnableTrailers", "EnableCalendar", "EnableStats"]), cfg)
+    check("GET plugin configuration (admin)", keys_ok(cfg, ["TmdbApiKey", "DiscordClientId", "JellyseerrUrl", "CalendarDaysAhead", "EnableTrailers", "EnableCalendar", "EnableStats", "EnableChat"]), cfg)
     st, _ = call("POST", f"/Plugins/{PLUGIN_ID}/Configuration", token, cfg)
     check("normal user cannot change plugin configuration", st in (401, 403), {"status": st})
     changed = dict(cfg, EnableTrailers=False, DiscordClientId="123456789012345678")
@@ -192,9 +230,14 @@ def main():
     st2, _ = call("GET", f"/Flimmer/Trailers/{your_name['Id']}", token)
     check("disabled trailers: not in features, endpoint 404, discordClientId shown",
           "trailers" not in info["features"] and st2 == 404 and info["discordClientId"] == "123456789012345678", info)
+    jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", dict(cfg, EnableChat=False), token=admin)
+    st, info = call("GET", "/Flimmer/Info", token)
+    st2, _ = call("GET", f"/Flimmer/Chat/{gid}", utok, device="flimmer-chat-user")
+    check("disabled chat: not in features, endpoint 404", "chat" not in info["features"] and st2 == 404, {"features": info["features"], "status": st2})
     jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
     st, info = call("GET", "/Flimmer/Info", token)
-    check("config restored", "trailers" in info["features"], info)
+    check("config restored", "trailers" in info["features"] and "chat" in info["features"], info)
+    call("POST", "/SyncPlay/Leave", utok, device="flimmer-chat-user")
 
     failed = [n for n, ok in RESULTS if not ok]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} checks passed")

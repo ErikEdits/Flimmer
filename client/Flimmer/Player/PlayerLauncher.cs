@@ -13,6 +13,8 @@ public sealed class PlayEntry
     public bool IsTranscode { get; set; }
     public string? MediaSourceId { get; set; }
     public string? PlaySessionId { get; set; }
+    public string? LiveStreamId { get; set; }
+    public bool IsLive { get; set; }
     public MediaSource? Source { get; set; }
     public List<(string url, string? title, string? lang)> ExternalSubs { get; } = new();
 }
@@ -26,8 +28,13 @@ public static class PlayerLauncher
 
     public static PlayerView? Current => _current;
 
+    /// <summary>SyncPlay sets this for the next start: one item, the group controls it.</summary>
+    public static bool NextIsSync { get; set; }
+
     public static async Task PlayAsync(BaseItem item, bool fromStart = false, long? startTicks = null)
     {
+        var sync = NextIsSync;
+        NextIsSync = false;
         if (!Mpv.IsAvailable())
         {
             Dialogs.Error(Loc.T("Player.NoMpv"));
@@ -75,9 +82,16 @@ public static class PlayerLauncher
             start = full.UserData is { Played: false } ud ? ud.PlaybackPositionTicks : 0;
         }
 
+        if (sync) queue = new List<BaseItem> { item };
+        else if (SyncPlay.InGroup && online)
+        {
+            // in a watch-together group, starting something starts it for everyone
+            await SyncPlay.StartAsync(queue, 0, start);
+            return;
+        }
         _current?.Close();
         MusicPlayer.Pause(); // one thing at a time: a video pauses the music
-        var view = new PlayerView(queue, start);
+        var view = new PlayerView(queue, start, sync);
         _current = view;
         view.Closed += () => { if (_current == view) _current = null; };
         ((MainWindow)Application.Current.MainWindow).ShowPlayer(view);
@@ -110,10 +124,15 @@ public static class PlayerLauncher
         var info = await api.GetPlaybackInfoAsync(item.Id, maxBitrate ?? prefs.MaxStreamingBitrate, prefs.PreferDirectPlay, audioIndex, subIndex, msId);
         if (info.ErrorCode != null) throw new ApiException(Loc.T("Player.Error") + " " + info.ErrorCode);
         var src = info.MediaSources.FirstOrDefault(m => m.Id == msId) ?? info.MediaSources.First();
-        var entry = new PlayEntry { Item = full, MediaSourceId = src.Id, PlaySessionId = info.PlaySessionId, Source = src };
+        var entry = new PlayEntry
+        {
+            Item = full, MediaSourceId = src.Id, PlaySessionId = info.PlaySessionId, Source = src,
+            LiveStreamId = src.LiveStreamId, IsLive = item.Type == "TvChannel" || src.IsInfiniteStream,
+        };
         if (src.SupportsDirectPlay || src.SupportsDirectStream || src.TranscodingUrl == null)
         {
-            entry.Url = api.DirectStreamUrl(item.Id, src.Id) + (info.PlaySessionId != null ? $"&playSessionId={info.PlaySessionId}" : "");
+            entry.Url = api.DirectStreamUrl(item.Id, src.Id) + (info.PlaySessionId != null ? $"&playSessionId={info.PlaySessionId}" : "")
+                + (src.LiveStreamId != null ? $"&liveStreamId={src.LiveStreamId}" : "");
         }
         else
         {

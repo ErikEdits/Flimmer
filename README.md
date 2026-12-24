@@ -40,7 +40,8 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 |---|---|
 | Eigener TMDb-API-Schlüssel | Leer lassen = Jellyfins eingebauter TMDb-Zugang wird benutzt (reicht normalerweise). |
 | Discord-Anwendungs-ID | Damit in Discord „schaut *Serie* auf Jellyfin“ mit Titelbild erscheint (siehe unten). |
-| Jellyseerr-Adresse | Falls du Jellyseerr nutzt. |
+| Jellyseerr-Adresse | Nur wenn du Jellyseerr nutzt: dessen Adresse, meist Port **5055** (z. B. `http://192.168.1.10:5055`), **nicht** die Jellyfin-Adresse. Sonst leer lassen. |
+| Chat beim gemeinsamen Schauen | ab Plugin 1.1, einzeln abschaltbar. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
 | Trailer / Kalender / Statistiken | einzeln abschaltbar. |
 
@@ -50,6 +51,10 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 2. **New Application** anlegen und als Namen `Jellyfin` eingeben. Den Namen zeigt Discord nachher als „Schaut Jellyfin“ an.
 3. Die **Application ID** kopieren und im Plugin eintragen. Bilder musst du nicht hochladen, die Poster kommen automatisch.
 4. In Flimmer unter *Einstellungen → Allgemein* ist „Discord-Status“ an, sobald die Discord-App am PC läuft.
+
+Wichtig: Es ist die **Application ID** (eine reine Zahl), kein Bot-Token und kein Client Secret, die braucht Flimmer nie. Nach dem Eintragen Flimmer neu starten.
+Die **Discord-Desktop-App** muss auf demselben PC laufen (Discord im Browser geht nicht).
+In Discord muss *Einstellungen → Aktivitätsdatenschutz → „Aktuelle Aktivität als Statusmeldung anzeigen“* an sein.
 
 ### Schritt 3: Flimmer auf dem PC installieren
 
@@ -107,16 +112,20 @@ Dieser Test läuft in drei Phasen:
 1. **online**: Anmeldung, falsches Passwort, Bibliotheken, Suche, Streamen mit mpv, Fortschrittsmeldung und drei Downloads (2× Original, 1× 720p mit externen Untertiteln).
    Dazu Musik (stumm): Alben, Interpreten, Songtexte, Radio, Wiedergabe mit lückenlosem Übergang, Warteschlange bearbeiten, Zufall, Wiederholen, Equalizer, Album-Download mit Cover und Songtext.
 2. **offline**: Der Test-Server wird gestoppt. Geprüft werden die lokale Wiedergabe, gespeicherter Fortschritt, „gesehen“ und Favorit, dazu heruntergeladene Musik mit Songtext.
+   Außerdem Fotos (Ordner, Zeitstrahl, Originale), Bücher (EPUB, PDF, Comics, Lesestand, Download), Live-TV (Sender, Programm, Aufnahme planen und löschen, Livestream), Podcasts (Feed, Abo, Position merken, Download, neue Folgen) und Gemeinsam schauen (SyncPlay mit Ersatz-Player, Pause/Springen/Weiter, Chat mit zweiter Person).
 3. **sync**: Der Server startet wieder. Prüft, ob Fortschritt, „gesehen“, Favorit und Offline-Sitzungen beim Server ankommen und ob der Konflikt-Fall richtig entschieden wird.
 
 Er benutzt das Wegwerf-Profil `test\client-home`.
 
 Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMMER_HOME` gesetzt ist):
-`FLIMMER_DEBUG_PAGE` = `search`, `downloads`, `settings`, `calendar`, `stats`, `admin`, `music`, `details:Name`, `play:Name`, `mini:Name`, `playmusic:Album` oder `nowplaying:Album|queue/lyrics/eq`.
+`FLIMMER_DEBUG_PAGE` = `search`, `downloads`, `settings`, `calendar`, `stats`, `admin`, `music`, `details:Name`, `play:Name`, `mini:Name`, `playmusic:Album`, `nowplaying:Album|queue/lyrics/eq`, `photos[:timeline]`, `photo:Name`, `book:Name`, `read:Name`, `livetv[:guide/recordings/timers]`, `tvprogram`, `podcasts`, `podcast:Feed-Adresse` oder `sync`.
 
-Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
+Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerhalb des Bildschirms ab, `FLIMMER_SCRIPT=test\ui\smoke.txt` führt Schritte aus (`page:`, `key:`, `wait:`, `snap:`, `snapweb:`, `exit`) und speichert Bilder unter `test\ui\out`.
 
-## Was der Client kann (Stand 0.1.0)
+Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
+Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
+
+## Was der Client kann (Stand 0.2.0)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -146,6 +155,24 @@ Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.
   - 10-Band-Equalizer mit Voreinstellungen, gespeichert mit dem Konto
   - Alben und Titel herunterladen (mit Cover und Songtext), offline hören, Wiedergaben werden später gemeldet
   - Windows-Mediensteuerung für Musik und Video: Medientasten, Lautstärke-Anzeige, Sperrbildschirm
+- **Fotos:**
+  - Ordner und Zeitstrahl nach Aufnahmedatum, Diashow mit Überblendung (Dauer einstellbar)
+  - Bildbetrachter mit Zoom, Drehen, Filmstreifen, Aufnahme-Infos (Kamera, Belichtung, Ort) und Original speichern
+- **Bücher und Comics:**
+  - EPUB mit Inhaltsverzeichnis, Schriftgröße und Hell/Sepia/Dunkel
+  - PDF und Comics (CBZ/CBR/CB7) mit Seitenbreite, Doppelseiten und Manga-Leserichtung
+  - Lesestand auf dem Server, Bücher herunterladen und offline lesen; der Lesestand wird später übertragen
+- **Live-TV:**
+  - Senderliste mit laufender Sendung, Programmführer (EPG), Live schauen
+  - Aufnahmen und Serienaufnahmen planen und löschen (wenn der Server es dem Konto erlaubt), Aufnahmen ansehen
+- **Podcasts:**
+  - Suchen (Apple-Podcast-Verzeichnis) oder RSS-Adresse einfügen, Abos werden mit dem Konto gespeichert
+  - abspielen im Musik-Player mit gemerkter Position, Folgen herunterladen, auf Wunsch neue Folgen automatisch laden
+  - Benachrichtigung bei neuen Folgen
+- **Gemeinsam schauen (SyncPlay):**
+  - Gruppen erstellen und beitreten; Pause, Weiter und Springen gelten für alle, zeitgleich nach der Server-Uhr
+  - Chat in der Gruppe (Taste C im Player, braucht Plugin 1.1)
+  - Fernsteuerung aus anderen Jellyfin-Apps („Abspielen auf Flimmer“, Pause, Lautstärke)
 - **Offline und Sync:**
   - Fortschritt, „gesehen“, Favoriten und Bewertungen werden lokal gemerkt und beim Wiederverbinden zum Server übertragen
   - Konflikt: nachfragen oder „weiterer Fortschritt gewinnt“
@@ -156,6 +183,11 @@ Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.
   - Tray-Symbol, Controller-Steuerung, TV-Modus (F11)
   - Deutsch/Englisch
 
+## Datenschutz
+
+- Die Podcast-Suche fragt das öffentliche Apple-Podcast-Verzeichnis (`itunes.apple.com`) mit dem Suchwort ab. Wer eine RSS-Adresse direkt einfügt, braucht die Suche nicht.
+- Podcast-Feeds und -Folgen lädt Flimmer direkt von der Adresse des Podcasts, nicht über den Jellyfin-Server.
+
 ## Noch offen
 
-- Podcasts, Live-TV, Fotos, Bücher, SyncPlay
+- Streamen auf andere Geräte (DLNA/Chromecast), Erweiterungen (Plugin-System)

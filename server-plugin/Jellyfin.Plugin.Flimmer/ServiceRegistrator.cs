@@ -13,5 +13,6 @@ public class ServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<FlimmerStore>();
         serviceCollection.AddSingleton<TmdbService>();
+        serviceCollection.AddSingleton<ChatService>();
     }
 }

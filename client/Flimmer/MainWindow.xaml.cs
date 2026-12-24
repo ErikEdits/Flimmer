@@ -19,6 +19,8 @@ public partial class MainWindow : Window
         Width = AppState.Device.WindowWidth;
         Height = AppState.Device.WindowHeight;
         if (AppState.Device.WindowMaximized) WindowState = WindowState.Maximized;
+        UiScript.PrepareWindow(this);
+        InitLiveConnection();
 
         ContentFrame.Navigated += (_, _) =>
         {
@@ -47,7 +49,13 @@ public partial class MainWindow : Window
             // full-size player: keys go to the player even if the main window has the focus
             if (Player.PlayerLauncher.Current is { IsMini: false } pv && PlayerLayer.Visibility == Visibility.Visible)
             {
+                if (e.OriginalSource is TextBox && e.Key != Key.Escape) return; // typing in the chat
                 pv.OnKey(e);
+                return;
+            }
+            if (PlayerLayer.Visibility == Visibility.Visible && PlayerLayer.Children.Count > 0 && PlayerLayer.Children[0] is ILayerView lv)
+            {
+                if (e.OriginalSource is not TextBox) lv.OnKey(e);
                 return;
             }
             if (PlayerLayer.Visibility == Visibility.Visible && PlayerLayer.Children.Count > 0 && PlayerLayer.Children[0] is TrailerView tv && e.Key == Key.Escape)
@@ -144,13 +152,13 @@ public partial class MainWindow : Window
         NavHome.IsChecked = true;
         Nav.Go(new HomePage());
         if (AppState.IsOnline) _ = AfterOnlineAsync();
-        await OpenDebugPageAsync();
+        await OpenDebugPageAsync(Environment.GetEnvironmentVariable("FLIMMER_DEBUG_PAGE"));
+        _ = UiScript.RunAsync(this, OpenDebugPageAsync);
     }
 
     /// <summary>Test hook (only with FLIMMER_HOME set): FLIMMER_DEBUG_PAGE = search | downloads | settings | calendar | stats | admin | details:Name | play:Name</summary>
-    private static async Task OpenDebugPageAsync()
+    private static async Task OpenDebugPageAsync(string? page)
     {
-        var page = Environment.GetEnvironmentVariable("FLIMMER_DEBUG_PAGE");
         if (string.IsNullOrEmpty(page) || Environment.GetEnvironmentVariable("FLIMMER_HOME") == null) return;
         try
         {
@@ -191,6 +199,27 @@ public partial class MainWindow : Window
                         Nav.Go(new NowPlayingPage(parts.Length > 1 ? parts[1] : "queue"));
                     }
                     break;
+                case "photos": // photos[:timeline]
+                    if (AppState.Api != null && (await AppState.Api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType is "homevideos" or "photos") is { } pv)
+                    {
+                        var pg = new PhotoLibraryPage(pv);
+                        Nav.Go(pg);
+                        if (arg == "timeline") { await Task.Delay(800); await pg.SetTabAsync("timeline"); }
+                    }
+                    break;
+                case "podcasts": Nav.Go(new PodcastsPage()); break;
+                case "sync": Nav.Go(new SyncPlayPage()); break;
+                case "podcast": Nav.Go(new PodcastPage(arg)); break;
+                case "photo": if (await FindAsync() is { } ph) await PhotoViewer.OpenSingleAsync(ph); break;
+                case "book": if (await FindAsync() is { } bk) Nav.Open(bk); break;
+                case "read": if (await FindAsync() is { } rd) BookReader.Open(rd); break;
+                case "livetv": // livetv[:tab]
+                    var tvView = AppState.Api != null ? (await AppState.Api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == "livetv") : null;
+                    Nav.Go(new LiveTvPage(tvView, string.IsNullOrEmpty(arg) ? "channels" : arg));
+                    break;
+                case "tvprogram":
+                    if (Nav.Frame?.Content is LiveTvPage ltp) await ltp.OpenFirstUpcomingAsync();
+                    break;
                 case "mini":
                     if (await FindAsync() is { } m)
                     {
@@ -223,6 +252,76 @@ public partial class MainWindow : Window
         DownloadManager.Pump();
         _ = DownloadManager.AutoDownloadNextAsync();
         NewEpisodeWatcher.Start();
+        StartPodcastChecks();
+        ServerSocket.Start();
+    }
+
+    /// <summary>Live connection: watching together and remote control from other Jellyfin apps.</summary>
+    private void InitLiveConnection()
+    {
+        SyncPlay.Init();
+        SyncPlay.TargetFactory = () => new Player.PlayerSyncTarget();
+        SyncPlay.Notice += t => Dispatcher.BeginInvoke(() => { if (Player.PlayerLauncher.Current == null) App.Tray?.Notify(Loc.T("Sync.Title"), t); });
+        ServerSocket.Message += (type, data) => Dispatcher.BeginInvoke(() => _ = OnRemoteAsync(type, data));
+    }
+
+    private async Task OnRemoteAsync(string type, System.Text.Json.Nodes.JsonNode? data)
+    {
+        try
+        {
+            var pv = Player.PlayerLauncher.Current;
+            switch (type)
+            {
+                case "Playstate":
+                    var cmd = (string?)data?["Command"] ?? "";
+                    var ticks = (long?)data?["SeekPositionTicks"];
+                    if (pv != null) pv.RemotePlaystate(cmd, ticks);
+                    else if (Player.MusicPlayer.Current != null) Player.MusicPlayer.Remote(cmd, ticks);
+                    break;
+                case "Play":
+                    var ids = data?["ItemIds"]?.AsArray().Select(x => (string?)x).Where(x => x != null).Cast<string>().ToList() ?? new();
+                    if (ids.Count == 0 || AppState.Api == null) break;
+                    var start = (long?)data?["StartPositionTicks"] ?? 0;
+                    var items = new List<BaseItem>();
+                    foreach (var id in ids.Take(200)) items.Add(await AppState.Api.GetItemAsync(id));
+                    var idx = Math.Clamp((int?)data?["StartIndex"] ?? 0, 0, items.Count - 1);
+                    if (items[idx].Type == "Audio") await Player.MusicPlayer.PlayAsync(items, idx);
+                    else await Player.PlayerLauncher.PlayAsync(items[idx], startTicks: start > 0 ? start : null);
+                    break;
+                case "GeneralCommand":
+                    var name = (string?)data?["Name"];
+                    var args = data?["Arguments"];
+                    if (name == "DisplayMessage")
+                    {
+                        // chat messages of the Flimmer plugin arrive in the chat itself
+                        var header = (string?)args?["Header"] ?? "Jellyfin";
+                        if (SyncPlay.InGroup && SyncPlay.ChatAvailable) break;
+                        App.Tray?.Notify(header, (string?)args?["Text"] ?? "");
+                    }
+                    else if (name is "SetVolume" && pv != null && double.TryParse((string?)args?["Volume"], out var v)) pv.SetVolume(v);
+                    else if (name is "ToggleMute" or "Mute" or "Unmute" && pv != null) pv.ToggleMute();
+                    else if (name == "ToggleFullscreen") ToggleFullscreen();
+                    break;
+            }
+        }
+        catch (Exception ex) { Log.Warn($"remote {type}: {ex.Message}"); }
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _podTimer;
+
+    /// <summary>New podcast episodes: checked after start and then every two hours.</summary>
+    private void StartPodcastChecks()
+    {
+        async Task Check()
+        {
+            try { await Podcasts.CheckNewAsync(notify: (t, x) => { if (AppState.Prefs.NotifyNewEpisodes) App.Tray?.Notify(t, x); }); }
+            catch (Exception ex) { Log.Warn("podcast check: " + ex.Message); }
+        }
+        if (_podTimer != null) return;
+        _podTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _podTimer.Tick += async (_, _) => await Check();
+        _podTimer.Start();
+        _ = Check();
     }
 
     private List<BaseItem> _views = new();
@@ -257,7 +356,7 @@ public partial class MainWindow : Window
             };
             var rb = new RadioButton { Style = (Style)FindResource("Nav"), GroupName = "nav", Content = NavContent(icon, v.Name), Tag = v.Id };
             var view = v;
-            rb.Click += (_, _) => Nav.Go(view.CollectionType == "music" ? new MusicLibraryPage(view) : new LibraryPage(view));
+            rb.Click += (_, _) => Nav.Open(view);
             LibraryNav.Children.Add(rb);
         }
         SyncNavSelection();
@@ -280,10 +379,18 @@ public partial class MainWindow : Window
             case DownloadsPage: NavDownloads.IsChecked = true; break;
             case SettingsPage: NavSettings.IsChecked = true; break;
             case CalendarPage: NavCalendar.IsChecked = true; break;
+            case PodcastsPage or PodcastPage: NavPodcasts.IsChecked = true; break;
+            case SyncPlayPage: NavSync.IsChecked = true; break;
             case StatsPage: NavStats.IsChecked = true; break;
             case AdminPage: NavAdmin.IsChecked = true; break;
             case MusicLibraryPage mp:
                 foreach (RadioButton rb in LibraryNav.Children.OfType<RadioButton>()) rb.IsChecked = (rb.Tag as string) == mp.ViewId;
+                break;
+            case PhotoLibraryPage pp when pp.ViewId != null:
+                foreach (RadioButton rb in LibraryNav.Children.OfType<RadioButton>()) rb.IsChecked = (rb.Tag as string) == pp.ViewId;
+                break;
+            case LiveTvPage:
+                foreach (RadioButton rb in LibraryNav.Children.OfType<RadioButton>()) rb.IsChecked = _views.FirstOrDefault(v => v.Id == rb.Tag as string)?.CollectionType == "livetv";
                 break;
             case LibraryPage lp:
                 if (lp.Mode == "favorites") NavFavorites.IsChecked = true;
@@ -312,6 +419,8 @@ public partial class MainWindow : Window
     private void NavFavorites_Click(object s, RoutedEventArgs e) => Nav.Go(new LibraryPage(mode: "favorites"));
     private void NavHistory_Click(object s, RoutedEventArgs e) => Nav.Go(new LibraryPage(mode: "history"));
     private void NavCalendar_Click(object s, RoutedEventArgs e) => Nav.Go(new CalendarPage());
+    private void NavPodcasts_Click(object s, RoutedEventArgs e) => Nav.Go(new PodcastsPage());
+    private void NavSync_Click(object s, RoutedEventArgs e) => Nav.Go(new SyncPlayPage());
     private void NavDownloads_Click(object s, RoutedEventArgs e) => Nav.Go(new DownloadsPage());
     private void NavStats_Click(object s, RoutedEventArgs e) => Nav.Go(new StatsPage());
     private void NavAdmin_Click(object s, RoutedEventArgs e) => Nav.Go(new AdminPage());
@@ -370,9 +479,12 @@ public partial class MainWindow : Window
         PlayerLayer.Margin = mini ? new Thickness(0, 0, 16, 16) : new Thickness(0);
     }
 
+    public bool IsFullscreen => _fullscreen;
+    public void ToggleFullscreen() => SetFullscreen(!_fullscreen);
+
     public void SetFullscreen(bool on)
     {
-        if (on == _fullscreen) return;
+        if (on == _fullscreen || UiScript.Offscreen) return;
         _fullscreen = on;
         if (on)
         {

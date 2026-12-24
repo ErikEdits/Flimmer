@@ -95,6 +95,13 @@ public sealed class UserPrefs
 
     // Music
     public int MusicVolume { get; set; } = 80;
+    public int PhotoSlideSeconds { get; set; } = 5;
+    public List<PodcastSub> Podcasts { get; set; } = new();
+    public Dictionary<string, PodcastPos> PodcastProgress { get; set; } = new();
+    public string ReaderTheme { get; set; } = "dark";
+    public int ReaderFontSize { get; set; } = 19;
+    public bool ReaderRightToLeft { get; set; }
+    public bool ReaderTwoPages { get; set; }
     public bool MusicGapless { get; set; } = true;
     public bool MusicAutoRadio { get; set; }                         // keep playing similar songs when the queue ends
     public bool EqEnabled { get; set; }
@@ -122,6 +129,7 @@ public sealed class SavedUser
     public string? ImageTag { get; set; }
     public string ProtectedToken { get; set; } = "";
     public bool IsAdmin { get; set; }
+    public bool CanRecord { get; set; }
     /// <summary>Optional app PIN (SHA-256 hash), asked when switching to this profile.</summary>
     public string? PinHash { get; set; }
     public DateTime LastUsed { get; set; }

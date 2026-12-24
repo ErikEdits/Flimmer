@@ -6,6 +6,7 @@ Folder names carry real TMDb ids so trailers, calendar and posters have data to 
 
 Usage:  python -I test/make_media.py          (skips files that already exist)
         python -I test/make_media.py --music  (only the music library)
+        python -I test/make_media.py --extra  (only photos, books and live TV)
         python -I test/make_media.py --force  (rebuild everything)
 """
 import os
@@ -162,8 +163,186 @@ def make_music(force):
     return total
 
 
+# ---------------------------------------------------------------- photos, books, live TV (all made-up test content)
+
+PHOTOS = [("Urlaub 2025", ["Strand", "Leuchtturm", "Hafen", "Sonnenuntergang", "Düne", "Möwe"]), ("Garten", ["Tulpen", "Apfelbaum", "Teich"])]
+COLOURS = ["0x2E86AB", "0xF18F01", "0xC73E1D", "0x3B1F2B", "0x6A994E", "0x8E7DBE", "0xE9C46A", "0x264653", "0xE76F51"]
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
+
+
+def card(path, colour, title, sub, size="1600x1067"):
+    vf = (f"drawtext=fontfile='{FONT}':text='{title}':fontsize=96:fontcolor=white:x=(w-tw)/2:y=(h-th)/2-40,"
+          f"drawtext=fontfile='{FONT}':text='{sub}':fontsize=40:fontcolor=white@0.8:x=(w-tw)/2:y=(h-th)/2+70")
+    ff("-f", "lavfi", "-i", f"color=c={colour}:s={size}", "-vf", vf, "-frames:v", "1", "-q:v", "3", path)
+
+
+def make_photos(force):
+    n = 0
+    for album, names in PHOTOS:
+        d = os.path.join(MEDIA, "Fotos", album)
+        os.makedirs(d, exist_ok=True)
+        for i, name in enumerate(names):
+            path = os.path.join(d, f"{i + 1:02d} {name}.jpg")
+            if force or not os.path.exists(path):
+                card(path, COLOURS[(n + i) % len(COLOURS)], name, album)
+        n += len(names)
+
+
+EPUB_CHAPTERS = [
+    ("Kapitel 1: Der Anfang", ["Es war einmal ein kleiner Testtext.", "Er wohnte in einer EPUB-Datei und wartete darauf, gelesen zu werden."]),
+    ("Kapitel 2: Die Mitte", ["In der Mitte passierte nicht viel.", "Dafür gab es genug Absätze, um das Blättern zu prüfen."] * 6),
+    ("Kapitel 3: Das Ende", ["Am Ende war der Testtext zufrieden.", "Der Lesefortschritt wurde gespeichert. Ende."]),
+]
+
+
+def make_epub(path):
+    import zipfile
+    from xml.sax.saxutils import escape
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                   '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        items, spine = [], []
+        for i, (title, paras) in enumerate(EPUB_CHAPTERS):
+            body = "".join(f"<p>{escape(p)}</p>" for p in paras)
+            z.writestr(f"OEBPS/ch{i + 1}.xhtml", f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>{escape(title)}</title></head>'
+                       f"<body><h1>{escape(title)}</h1>{body}</body></html>")
+            items.append(f'<item id="ch{i + 1}" href="ch{i + 1}.xhtml" media-type="application/xhtml+xml"/>')
+            spine.append(f'<itemref idref="ch{i + 1}"/>')
+        z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">'
+                   '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Das Testbuch</dc:title><dc:creator>Flimmer Test</dc:creator>'
+                   '<dc:language>de</dc:language><dc:identifier id="id">flimmer-testbuch</dc:identifier></metadata>'
+                   f'<manifest>{"".join(items)}</manifest><spine>{"".join(spine)}</spine></package>')
+
+
+def make_pdf(path, pages):
+    """A tiny hand-written PDF (no extra Python packages needed)."""
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    kids = []
+    for i, text in enumerate(pages):
+        stream = f"BT /F1 36 Tf 72 700 Td ({text}) Tj ET BT /F1 18 Tf 72 640 Td (Seite {i + 1} von {len(pages)}) Tj ET"
+        objs.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {len(objs)} 0 R >>")
+        kids.append(f"{len(objs)} 0 R")
+    objs[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>"
+    out, offsets = "%PDF-1.4\n", []
+    for n, o in enumerate(objs, 1):
+        offsets.append(len(out.encode("latin-1")))
+        out += f"{n} 0 obj\n{o}\nendobj\n"
+    xref = len(out.encode("latin-1"))
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    with open(path, "wb") as f:
+        f.write(out.encode("latin-1"))
+
+
+def make_books(force):
+    import zipfile
+    d = os.path.join(MEDIA, "Buecher")
+    os.makedirs(d, exist_ok=True)
+    epub = os.path.join(d, "Das Testbuch.epub")
+    if force or not os.path.exists(epub):
+        make_epub(epub)
+    pdf = os.path.join(d, "Testheft.pdf")
+    if force or not os.path.exists(pdf):
+        make_pdf(pdf, ["Testheft", "Zweite Seite", "Dritte Seite", "Letzte Seite"])
+    cbz = os.path.join(d, "Testcomic Band 1.cbz")
+    if force or not os.path.exists(cbz):
+        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(cbz, "w") as z:
+            for i in range(6):
+                page = os.path.join(tmp, f"{i + 1:03d}.jpg")
+                card(page, COLOURS[i], f"Seite {i + 1}", "Testcomic Band 1", "1000x1500")
+                z.write(page, f"{i + 1:03d}.jpg")
+
+
+CHANNELS = [("1", "Flimmer Eins", 440), ("2", "Flimmer Zwei", 550), ("3", "Testkanal Natur", 660)]
+SHOWS = ["Nachrichten", "Kochen mit Testdaten", "Natur pur", "Der Testfilm", "Quiz am Abend", "Wetter", "Dokumentation", "Spätprogramm"]
+
+
+def make_livetv(force):
+    """Three looping test channels (served by jf_test.py on port 8199) + an XMLTV guide for yesterday to tomorrow."""
+    import datetime
+    d = os.path.join(MEDIA, "LiveTV")
+    os.makedirs(d, exist_ok=True)
+    for no, name, freq in CHANNELS:
+        ts = os.path.join(d, f"ch{no}.ts")
+        if force or not os.path.exists(ts):
+            ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=600", "-f", "lavfi", "-i", f"sine=frequency={freq}:duration=600",
+               "-vf", f"drawtext=fontfile='{FONT}':text='{name}':fontsize=40:fontcolor=white:x=20:y=20:box=1:boxcolor=black@0.6,"
+                      f"drawtext=fontfile='{FONT}':text='%{{localtime}}':fontsize=28:fontcolor=yellow:x=20:y=h-50:box=1:boxcolor=black@0.6",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "34", "-g", "50", "-c:a", "aac", "-b:a", "48k", "-f", "mpegts", ts)
+    with open(os.path.join(d, "channels.m3u"), "w", encoding="utf-8") as f:
+        f.write("#EXTM3U\n")
+        for no, name, _ in CHANNELS:
+            f.write(f'#EXTINF:-1 tvg-id="flimmer{no}" tvg-chno="{no}" tvg-name="{name}",{name}\nhttp://127.0.0.1:8199/ch{no}.ts\n')
+    start = datetime.datetime.now(datetime.timezone.utc).replace(minute=0, second=0, microsecond=0) - datetime.timedelta(days=1)
+    fmt = "%Y%m%d%H%M%S +0000"
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv generator-info-name="flimmer-test">']
+    for no, name, _ in CHANNELS:
+        lines.append(f'<channel id="flimmer{no}"><display-name>{name}</display-name></channel>')
+    for no, name, _ in CHANNELS:
+        t = start
+        k = int(no)
+        while t < start + datetime.timedelta(days=3):
+            dur = datetime.timedelta(minutes=30 if k % 3 else 60)
+            show = SHOWS[k % len(SHOWS)]
+            lines.append(f'<programme start="{t.strftime(fmt)}" stop="{(t + dur).strftime(fmt)}" channel="flimmer{no}"><title lang="de">{show}</title>'
+                         f'<desc lang="de">{show} auf {name} (Testprogramm).</desc><category lang="de">{"Nachrichten" if show == "Nachrichten" else "Unterhaltung"}</category></programme>')
+            t += dur
+            k += 1
+    lines.append("</tv>")
+    with open(os.path.join(d, "guide.xml"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
+PODCAST = ("Flimmer Testfunk", "Testredaktion", [
+    ("Folge 3: Lauter Töne", 30, 880, "2026-12-20 18:00"),
+    ("Folge 2: Mittlere Töne", 24, 660, "2026-12-13 18:00"),
+    ("Folge 1: Der Anfang", 22, 440, "2026-12-06 18:00"),
+])
+
+
+def make_podcast(force):
+    """A small RSS podcast (made-up test tones), served by the stream server: http://127.0.0.1:8199/podcast/feed.xml"""
+    import datetime
+    from email.utils import format_datetime
+    from xml.sax.saxutils import escape
+    d = os.path.join(MEDIA, "LiveTV", "podcast")
+    os.makedirs(d, exist_ok=True)
+    title, author, eps = PODCAST
+    cover = os.path.join(d, "cover.jpg")
+    if force or not os.path.exists(cover):
+        card(cover, "0x5E3A87", "Testfunk", "Flimmer Podcast", "1400x1400")
+    items = []
+    for i, (name, sec, freq, when) in enumerate(eps):
+        n = len(eps) - i
+        mp3 = os.path.join(d, f"folge{n}.mp3")
+        if force or not os.path.exists(mp3):
+            ff("-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}", "-c:a", "libmp3lame", "-b:a", "64k", mp3)
+        dt = datetime.datetime.strptime(when, "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc)
+        items.append(f"""<item><title>{escape(name)}</title><guid isPermaLink="false">flimmer-testfunk-{n}</guid><pubDate>{format_datetime(dt)}</pubDate>
+<enclosure url="http://127.0.0.1:8199/podcast/folge{n}.mp3" length="{os.path.getsize(mp3)}" type="audio/mpeg"/><itunes:duration>00:00:{sec:02d}</itunes:duration>
+<description>{escape(name)} – ein Test-Podcast mit Sinustönen.</description></item>""")
+    rss = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>{title}</title><link>http://127.0.0.1:8199/podcast/</link>
+<itunes:author>{author}</itunes:author><itunes:image href="http://127.0.0.1:8199/podcast/cover.jpg"/><description>Ein ausgedachter Podcast zum Testen von Flimmer.</description>
+{"".join(items)}</channel></rss>"""
+    with open(os.path.join(d, "feed.xml"), "w", encoding="utf-8") as f:
+        f.write(rss)
+
+
 def main():
     force = "--force" in sys.argv
+    if "--extra" in sys.argv:
+        make_photos(force)
+        make_books(force)
+        make_livetv(force)
+        make_podcast(force)
+        print("photos, books, live TV and podcast test data ready")
+        return
     if "--music" in sys.argv:
         print(f"music: {make_music(force) / 1e6:.1f} MB")
         return
@@ -177,6 +356,10 @@ def main():
             make(path, label, seconds)
         total += os.path.getsize(path)
     total += make_music(force)
+    make_photos(force)
+    make_books(force)
+    make_livetv(force)
+    make_podcast(force)
     print(f"done: {len(ITEMS)} videos + music, {total / 1e6:.1f} MB in {MEDIA}")
 
 

@@ -10,3 +10,4 @@ test/media/
 server-plugin/dist/
 __pycache__/
 dist/
+test/ui/out/

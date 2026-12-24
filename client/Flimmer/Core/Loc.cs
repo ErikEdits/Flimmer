@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Flimmer.Core;
 
 /// <summary>UI texts in German (default) and English.</summary>
-public static class Loc
+public static partial class Loc
 {
     private static Dictionary<string, string> _active = De;
     public static CultureInfo Culture { get; private set; } = new("de-DE");
@@ -19,7 +19,9 @@ public static class Loc
     }
 
     public static string T(string key) =>
-        _active.TryGetValue(key, out var v) ? v : De.TryGetValue(key, out var d) ? d : key;
+        _active.TryGetValue(key, out var v) ? v
+        : (_active == En ? En2 : De2).TryGetValue(key, out var v2) ? v2
+        : De.TryGetValue(key, out var d) ? d : De2.TryGetValue(key, out var d2) ? d2 : key;
 
     private static readonly Dictionary<string, string> De = new()
     {

@@ -8,7 +8,7 @@ namespace Flimmer.Core;
 /// Phases: online (login, browse, stream, download), offline (server gone: local play + progress), sync (server back).
 /// Credentials come from FLIMMER_TEST_SERVER / FLIMMER_TEST_USER / FLIMMER_TEST_PASS. Results: %FLIMMER_HOME%\selftest-&lt;phase&gt;.txt
 /// </summary>
-public static class SelfTest
+public static partial class SelfTest
 {
     private static readonly StringBuilder Out = new();
     private static int _fails;
@@ -28,6 +28,7 @@ public static class SelfTest
                 case "online": await OnlineAsync(); break;
                 case "offline": await OfflineAsync(); break;
                 case "sync": await SyncAsync(); break;
+                case "pdf": var r = await Views.BookReader.ProbePagesAsync(Environment.GetEnvironmentVariable("FLIMMER_TESTFILE")!); Check("pages", r.pages > 0, r.pages.ToString()); break;
                 default: Check("phase", false, phase); break;
             }
         }
@@ -145,6 +146,11 @@ public static class SelfTest
         Check("folder layout", OfflineStore.Get(ep1.Id)?.FilePath.Contains(Path.Combine("Serien", "One Piece")) == true, OfflineStore.Get(ep1.Id)?.FilePath);
 
         await MusicOnlineAsync();
+        await Step("photos", PhotosOnlineAsync);
+        await Step("books", BooksOnlineAsync);
+        await Step("live TV", LiveTvOnlineAsync);
+        await Step("podcasts", PodcastsOnlineAsync);
+        await Step("syncplay", SyncPlayOnlineAsync);
 
         // settings sync through the plugin
         AppState.Prefs.StartDelaySeconds = 7;
@@ -152,6 +158,25 @@ public static class SelfTest
         await Task.Delay(1500);
         var remote = await AppState.Api.GetFlimmerUserSettingsAsync();
         Check("prefs synced to plugin", remote.Contains("\"startDelaySeconds\": 7") || remote.Contains("\"StartDelaySeconds\":7") || remote.Contains("\"startDelaySeconds\":7"), remote.Length + " chars");
+    }
+
+    /// <summary>Runs one test part; a crash there fails only that part.</summary>
+    private static async Task Step(string name, Func<Task> part)
+    {
+        if ((Environment.GetEnvironmentVariable("FLIMMER_SELFTEST_SKIP") ?? "").Split(',').Contains(name)) { Out.AppendLine("SKIP " + name); return; }
+        try { await part(); }
+        catch (Exception ex) { Check(name + ": no crash", false, ex.GetType().Name + ": " + ex.Message); }
+    }
+
+    private static async Task<bool> WaitFor(Func<Task<bool>> cond, double seconds)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until)
+        {
+            if (await cond()) return true;
+            await Task.Delay(300);
+        }
+        return false;
     }
 
     private static async Task<bool> WaitFor(Func<bool> cond, double seconds)
@@ -305,6 +330,8 @@ public static class SelfTest
         catch (ApiException) { Check("not downloaded → error", true); }
 
         await MusicOfflineAsync();
+        await Step("books offline", BooksOfflineAsync);
+        await Step("podcasts offline", PodcastsOfflineAsync);
 
         // what the player stores when stopping offline
         var pos = 12 * TimeSpan.TicksPerSecond;
@@ -348,6 +375,7 @@ public static class SelfTest
             var sd = await AppState.Api.GetUserDataAsync(song.Id);
             Check("song heard offline counts on server", sd.Played || sd.PlayCount > 0, $"played {sd.Played}, count {sd.PlayCount}");
         }
+        await Step("books sync", BooksSyncAsync);
         foreach (var l in OfflineStore.Data.SyncLog.TakeLast(6)) Out.AppendLine("     log: " + l.Text);
 
         if (AppState.HasPlugin("stats"))

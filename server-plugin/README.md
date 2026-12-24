@@ -15,6 +15,9 @@ mit dem Plugin kommen diese Funktionen dazu:
 - **Offline geschaut** – was der Client offline geschaut hat, wird beim nächsten Online-Gehen gemeldet und
   im Aktivitätsprotokoll des Dashboards angezeigt („*Name* hat offline *Titel* geschaut“).
   Den Fortschritt (gesehen / Position) setzt der Client selbst über die normale Jellyfin-API.
+- **Chat beim gemeinsamen Schauen** (ab 1.1) – kleiner Chat für SyncPlay-Gruppen. Nachrichten liegen nur im
+  Arbeitsspeicher (höchstens 200 pro Gruppe, 12 Stunden). Andere Geräte der Gruppe (z. B. die Jellyfin-Weboberfläche)
+  bekommen die Nachricht zusätzlich als kurze Einblendung.
 
 Gebaut für **Jellyfin 12.4.0** (.NET 10).
 
@@ -50,7 +53,7 @@ Dashboard → Plugins → **Flimmer Companion**:
 | Discord-Anwendungs-ID | optional. Wird an die Clients für Rich Presence weitergegeben. |
 | Jellyseerr-Adresse | optional. Wird an die Clients weitergegeben. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
-| Trailer / Kalender / Statistiken | einzeln abschaltbar. |
+| Trailer / Kalender / Statistiken / Chat | einzeln abschaltbar. |
 
 ## API
 
@@ -66,6 +69,8 @@ Antworten sind JSON in camelCase. IDs werden wie bei Jellyfin ohne Bindestriche 
 | GET | `/Flimmer/Calendar?start=YYYY-MM-DD&end=YYYY-MM-DD` | `[{ seriesId, seriesName, seasonNumber, episodeNumber, episodeName, airDate, overview, inLibrary, episodeId, posterUrl }]` – Standard: heute −7 bis heute +30, max. 90 Tage |
 | GET | `/Flimmer/PublicImage/{itemId}` | `{ title, subtitle, posterUrl, type }` – z. B. `subtitle = "S1:E3 · Folgentitel"` |
 | GET | `/Flimmer/Stats` | `{ totalHours, moviesWatched, episodesWatched, byGenre[], byMonth[], topSeries[], offlineHours, offlineSessions }` |
+| GET | `/Flimmer/Chat/{groupId}?since={id}` | Nachrichten der SyncPlay-Gruppe mit `id > since` (Standard 0), älteste zuerst: `[{ id, groupId, userId, userName, text, utc }]` |
+| POST | `/Flimmer/Chat/{groupId}` | `{ text }` (wird getrimmt, max. 500 Zeichen) → die gespeicherte Nachricht; leer → 400. Nur für Mitglieder der Gruppe (sonst 403, unbekannte Gruppe 404) |
 | POST | `/Flimmer/OfflinePlayback` | `[{ itemId, startedUtc, endedUtc, watchedTicks, positionTicks, played }]` → `{ accepted }` (doppelte Sitzungen werden ignoriert) |
 
 Ist eine Funktion in den Einstellungen abgeschaltet, fehlt sie in `features` und der Endpunkt antwortet mit 404.

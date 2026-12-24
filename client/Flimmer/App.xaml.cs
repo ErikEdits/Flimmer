@@ -27,11 +27,21 @@ public partial class App : Application
 
         base.OnStartup(e);
         AppState.Init();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Log.Info("exit: process exit");
         Log.Info($"Flimmer {JellyfinApi.ClientVersion} starting, data {Paths.Root}");
         if (e.Args.Length >= 2 && e.Args[0] == "--selftest")
         {
             var phase = e.Args[1];
-            Dispatcher.BeginInvoke(async () => Shutdown(await SelfTest.RunAsync(phase)));
+            Dispatcher.BeginInvoke(async () =>
+            {
+                var code = await SelfTest.RunAsync(phase);
+                // same clean-up as a normal exit
+                DownloadManager.Stop();
+                ServerSocket.Stop();
+                Flimmer.Player.MusicPlayer.Shutdown();
+                Log.Info("exit: self test done, shutting down");
+                Shutdown(code);
+            });
             return;
         }
         UiScale.Instance.PosterWidth = AppState.Device.PosterSize;
@@ -55,15 +65,27 @@ public partial class App : Application
     public static void Quit()
     {
         DownloadManager.Stop();
+        ServerSocket.Stop();
         Flimmer.Player.MusicPlayer.Shutdown();
         Tray?.Dispose();
         _ = DiscordRpc.ClearAsync();
         Current.Shutdown();
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
     protected override void OnExit(ExitEventArgs e)
     {
+        Log.Info("exit: OnExit");
         Tray?.Dispose();
         base.OnExit(e);
+        Log.Info("exit: OnExit done");
+        // Everything is saved at this point. Unloading the native parts (Windows PDF renderer, libmpv)
+        // after the app has finished sometimes ends the process with 0xC0000409, so it is ended here directly.
+        TerminateProcess(GetCurrentProcess(), (uint)e.ApplicationExitCode);
     }
 }

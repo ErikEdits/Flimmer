@@ -1,14 +1,14 @@
 {
     "category":  "General",
-    "changelog":  "Erste Version: Einstellungs-Sync, offizielle Trailer, Kalender, Discord-Bilder, Statistiken, Offline-Sitzungen.",
+    "changelog":  "Chat beim gemeinsamen Schauen (SyncPlay): Nachrichten an alle in der Gruppe, abschaltbar in den Plugin-Einstellungen.",
     "description":  "Companion plugin for the Flimmer Windows client: settings sync, official trailers, episode calendar, public images for Discord Rich Presence, watch stats and offline sessions.",
     "guid":  "0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1",
     "name":  "Flimmer Companion",
     "overview":  "Server-Erweiterung für den Flimmer-Client",
     "owner":  "ErikEdits",
     "targetAbi":  "12.4.0.0",
-    "timestamp":  "2026-12-24T20:32:30Z",
-    "version":  "1.0.0.0",
+    "timestamp":  "2026-12-24T22:26:50Z",
+    "version":  "1.1.0.0",
     "status":  "Active",
     "autoUpdate":  true,
     "assemblies":  [
