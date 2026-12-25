@@ -35,10 +35,10 @@ Updates erscheinen danach automatisch im Katalog.
 
 ## Manuell installieren
 
-1. `flimmer-companion_1.0.0.0.zip` vom [Release plugin-v1.0.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.0.0.0) herunterladen und entpacken (oder selbst bauen, siehe unten).
+1. `flimmer-companion_1.3.0.0.zip` vom [Release plugin-v1.3.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.3.0.0) herunterladen und entpacken (oder selbst bauen, siehe unten).
 2. Den Inhalt (`Jellyfin.Plugin.Flimmer.dll` + `meta.json`) in einen neuen Ordner kopieren:
    ```
-   C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.0.0.0\
+   C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.3.0.0\
    ```
    (dafür braucht man Administratorrechte)
 3. Jellyfin neu starten.
@@ -50,7 +50,7 @@ Dashboard → Plugins → **Flimmer Companion**:
 | Einstellung | Bedeutung |
 |---|---|
 | Eigener TMDb-API-Schlüssel | optional. Leer = Jellyfins eingebauter TMDb-Zugang wird benutzt. |
-| Discord-Anwendungs-ID | optional. Wird an die Clients für Rich Presence weitergegeben. |
+| Eigene Discord-Anwendungs-ID | optional. Leer = die Flimmer-Anwendung (`1585780276112654368`) wird an die Clients für Rich Presence weitergegeben. |
 | Jellyseerr-Adresse | optional. Wird an die Clients weitergegeben. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
 | Trailer abspielen | **Nur streamen** (Standard): Trailer kommen beim Abspielen von YouTube, auf dem Server wird nichts gespeichert. **Auf den Server laden**: je Film und Serie ein offizieller Trailer wird mit yt-dlp auf den Server geladen (siehe unten). |

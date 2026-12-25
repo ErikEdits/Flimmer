@@ -136,7 +136,7 @@ public class FlimmerController : ControllerBase
         {
             version = v.ToString(3),
             features,
-            discordClientId = c.DiscordClientId ?? string.Empty,
+            discordClientId = string.IsNullOrWhiteSpace(c.DiscordClientId) ? Configuration.PluginConfiguration.DefaultDiscordClientId : c.DiscordClientId.Trim(),
             jellyseerrUrl = c.JellyseerrUrl ?? string.Empty
         });
     }

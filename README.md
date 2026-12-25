@@ -28,8 +28,8 @@ Discord-Bilder und der Abgleich der Einstellungen. Du brauchst dafür ein **Admi
 Neue Plugin-Versionen erscheinen danach automatisch im Katalog.
 
 **Ohne Repository (manuell):** Die ZIP-Datei vom
-[Release plugin-v1.0.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.0.0.0) herunterladen und entpacken.
-Den Inhalt nach `C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.0.0.0\` kopieren (braucht Admin-Rechte),
+[Release plugin-v1.3.0.0](https://github.com/ErikEdits/Flimmer/releases/tag/plugin-v1.3.0.0) herunterladen und entpacken.
+Den Inhalt nach `C:\ProgramData\Jellyfin\Server\plugins\Flimmer Companion_1.3.0.0\` kopieren (braucht Admin-Rechte),
 dann Jellyfin neu starten.
 
 ### Schritt 2: Plugin einstellen (optional)
@@ -39,7 +39,7 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 | Einstellung | Wofür |
 |---|---|
 | Eigener TMDb-API-Schlüssel | Leer lassen = Jellyfins eingebauter TMDb-Zugang wird benutzt (reicht normalerweise). |
-| Discord-Anwendungs-ID | Damit in Discord „schaut *Serie* auf Jellyfin“ mit Titelbild erscheint (siehe unten). |
+| Eigene Discord-Anwendungs-ID | Leer lassen = die Flimmer-Anwendung wird benutzt, Discord zeigt „Schaut Flimmer“ mit Titelbild. Nur für einen eigenen Namen nötig (siehe unten). |
 | Jellyseerr-Adresse | Nur wenn du Jellyseerr nutzt: dessen Adresse, meist Port **5055** (z. B. `http://192.168.1.10:5055`), **nicht** die Jellyfin-Adresse. Sonst leer lassen. |
 | Chat beim gemeinsamen Schauen | ab Plugin 1.1, einzeln abschaltbar. |
 | Kalender: Tage im Voraus | Standard 30, höchstens 90. |
@@ -56,14 +56,18 @@ Dashboard → Plugins → **Flimmer Companion** anklicken:
 Flimmer spielt dann den Trailer vom Server und streamt nur, wenn dort keiner liegt.
 Hinweis: Herunterladen von YouTube verstößt gegen die YouTube-Nutzungsbedingungen. Nur für den eigenen, privaten Server, auf eigene Verantwortung.
 
-**Discord-Anwendungs-ID besorgen:**
+**Discord-Status („Schaut Flimmer“):**
+
+Ab Plugin 1.3 musst du dafür nichts einrichten. Das Plugin gibt die Flimmer-Anwendung (ID `1585780276112654368`) an die Clients weiter,
+die Poster kommen automatisch. In Flimmer unter *Einstellungen → Allgemein* ist „Discord-Status“ an, sobald die Discord-App am PC läuft.
+
+Nur wenn Discord einen eigenen Namen zeigen soll (z. B. „Schaut Jellyfin“), trägst du im Plugin eine eigene Anwendungs-ID ein:
 
 1. <https://discord.com/developers/applications> öffnen und mit deinem Discord-Konto anmelden.
-2. **New Application** anlegen und als Namen `Jellyfin` eingeben. Den Namen zeigt Discord nachher als „Schaut Jellyfin“ an.
+2. **New Application** anlegen und den Namen eingeben, den Discord als „Schaut …“ zeigen soll.
 3. Die **Application ID** kopieren und im Plugin eintragen. Bilder musst du nicht hochladen, die Poster kommen automatisch.
-4. In Flimmer unter *Einstellungen → Allgemein* ist „Discord-Status“ an, sobald die Discord-App am PC läuft.
 
-Wichtig: Es ist die **Application ID** (eine reine Zahl), kein Bot-Token und kein Client Secret, die braucht Flimmer nie. Nach dem Eintragen Flimmer neu starten.
+Wichtig: Es ist die **Application ID** (eine reine Zahl), kein Bot-Token und kein Client Secret, die braucht Flimmer nie. Nach dem Ändern Flimmer neu starten.
 Die **Discord-Desktop-App** muss auf demselben PC laufen (Discord im Browser geht nicht).
 In Discord muss *Einstellungen → Aktivitätsdatenschutz → „Aktuelle Aktivität als Statusmeldung anzeigen“* an sein.
 

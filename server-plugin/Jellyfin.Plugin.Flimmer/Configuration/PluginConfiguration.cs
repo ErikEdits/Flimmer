@@ -10,7 +10,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets an own TMDb API key (v3 key or v4 read token). Empty: Jellyfin's built-in TMDb access is used.</summary>
     public string TmdbApiKey { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the Discord application client id that clients use for Rich Presence.</summary>
+    /// <summary>The public Flimmer Discord application id. Clients get it when no own id is entered.</summary>
+    public const string DefaultDiscordClientId = "1585780276112654368";
+
+    /// <summary>Gets or sets an own Discord application client id for Rich Presence. Empty: the Flimmer application (<see cref="DefaultDiscordClientId"/>).</summary>
     public string DiscordClientId { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the Jellyseerr URL shown to clients.</summary>

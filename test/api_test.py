@@ -83,6 +83,7 @@ def main():
     st, info = call("GET", "/Flimmer/Info", token)
     check("GET /Flimmer/Info", st == 200 and keys_ok(info, ["version", "features", "discordClientId", "jellyseerrUrl"])
           and "offlinePlayback" in info["features"], info)
+    check("no own Discord id -> Flimmer default id", info.get("discordClientId") == "1585780276112654368", info)
 
     # --- 2 UserSettings
     settings = {"bufferSeconds": 120, "prebufferSeconds": 20, "audioLanguages": ["jpn", "ger"],
@@ -237,6 +238,10 @@ def main():
     jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
     st, info = call("GET", "/Flimmer/Info", token)
     check("config restored", "trailers" in info["features"] and "chat" in info["features"], info)
+    jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", dict(cfg, DiscordClientId="   "), token=admin)
+    st, info = call("GET", "/Flimmer/Info", token)
+    check("blank own Discord id -> Flimmer default id", info.get("discordClientId") == "1585780276112654368", info)
+    jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
     call("POST", "/SyncPlay/Leave", utok, device="flimmer-chat-user")
 
     failed = [n for n, ok in RESULTS if not ok]
