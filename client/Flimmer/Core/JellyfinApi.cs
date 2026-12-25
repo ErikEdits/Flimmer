@@ -21,6 +21,7 @@ public sealed class JellyfinApi : IDisposable
 
     private readonly HttpClient _http;
     private readonly string _deviceId;
+    public string DeviceId => _deviceId;
     private readonly string _deviceName;
 
     public string BaseUrl { get; private set; }

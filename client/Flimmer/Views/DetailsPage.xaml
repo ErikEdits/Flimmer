@@ -101,7 +101,7 @@
         </Rectangle>
 
         <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
-            <StackPanel Margin="70,26,40,40">
+            <StackPanel Margin="40,26,40,40">
                 <!-- breadcrumb -->
                 <TextBlock x:Name="Breadcrumb" Style="{StaticResource Small}" FontSize="13" Margin="0,0,0,14" />
 

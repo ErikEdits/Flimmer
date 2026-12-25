@@ -245,4 +245,8 @@
         <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
         <Setter Property="PanningMode" Value="HorizontalOnly" />
     </Style>
+    <!-- menus opened from icon buttons would otherwise inherit the icon font and show boxes instead of letters -->
+    <Style TargetType="ContextMenu">
+        <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+    </Style>
 </ResourceDictionary>

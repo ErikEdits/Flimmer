@@ -30,13 +30,18 @@ public partial class HomePage : Page
         try { views = await api.GetViewsAsync(); }
         catch (Exception ex) { EmptyText.Text = ex.Message; EmptyText.Visibility = Visibility.Visible; return; }
 
-        var order = prefs.HomeRows.Concat(new[] { "resume", "nextup", "favorites", "latest" }).Distinct().Where(r => !prefs.HiddenHomeRows.Contains(r));
+        // "My media" (library tiles, like Jellyfin) comes first unless the user moved it
+        var saved = prefs.HomeRows.Contains("libraries") ? prefs.HomeRows : new[] { "libraries" }.Concat(prefs.HomeRows).ToList();
+        var order = saved.Concat(new[] { "libraries", "resume", "nextup", "favorites", "latest" }).Distinct().Where(r => !prefs.HiddenHomeRows.Contains(r));
         foreach (var row in order)
         {
             try
             {
                 switch (row)
                 {
+                    case "libraries":
+                        AddLibraryTiles(views);
+                        break;
                     case "resume":
                         AddRow(Loc.T("Home.Resume"), Items.Decorate(await api.GetResumeAsync()), wide: true);
                         break;
@@ -122,6 +127,53 @@ public partial class HomePage : Page
         };
         Rows.Children.Add(sv);
     }
+
+    /// <summary>"My media": one wide tile per library (picture from the server, else an icon).</summary>
+    private void AddLibraryTiles(List<BaseItem> views)
+    {
+        if (views.Count == 0 || AppState.Api == null) return;
+        Rows.Children.Add(new TextBlock { Text = Loc.T("Home.MyMedia"), Style = (Style)FindResource("H2"), Margin = new Thickness(6, 22, 28, 8) });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
+        foreach (var v in views)
+        {
+            var view = v;
+            var img = new Image { Stretch = System.Windows.Media.Stretch.UniformToFill };
+            var face = new Grid { Width = 248, Height = 140, ClipToBounds = true };
+            face.Children.Add(new Border
+            {
+                Background = (System.Windows.Media.Brush)FindResource("Bg3"),
+                Child = new TextBlock
+                {
+                    Text = LibraryGlyph(v.CollectionType), FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                    FontSize = 44, Foreground = (System.Windows.Media.Brush)FindResource("Fg3"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                },
+            });
+            face.Children.Add(img);
+            if (v.ImageTags.TryGetValue("Primary", out var tag)) Img.SetUrl(img, AppState.Api.ImageUrl(v.Id, "Primary", tag, maxWidth: 500));
+            var card = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = face };
+            card.Clip = new System.Windows.Media.RectangleGeometry(new Rect(0, 0, 248, 140), 8, 8);
+            var stack = new StackPanel();
+            stack.Children.Add(card);
+            stack.Children.Add(new TextBlock { Text = v.Name, Margin = new Thickness(2, 8, 0, 0), FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 248 });
+            var b = new Button { Content = stack, Style = (Style)FindResource("Ghost"), Padding = new Thickness(0), Margin = new Thickness(0, 0, 16, 0), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = v.Name };
+            b.Click += (_, _) => Nav.Open(view);
+            row.Children.Add(b);
+        }
+        var sv = new ScrollViewer { Content = row, Style = (Style)FindResource("HScroll") };
+        sv.PreviewMouseWheel += (_, e) =>
+        {
+            if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Shift) sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
+            else Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.Delta);
+            e.Handled = true;
+        };
+        Rows.Children.Add(sv);
+    }
+
+    public static string LibraryGlyph(string? collectionType) => collectionType switch
+    {
+        "movies" => "\uE8B2", "tvshows" => "\uE7F4", "music" => "\uE8D6", "boxsets" => "\uE8F1", "livetv" => "\uE7F4",
+        "homevideos" or "photos" => "\uEB9F", "books" => "\uE82D", "musicvideos" => "\uE8B2", "playlists" => "\uE90B", _ => "\uE8B7",
+    };
 
     private void ShowHero()
     {

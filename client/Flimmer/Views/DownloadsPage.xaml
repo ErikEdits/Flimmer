@@ -25,7 +25,7 @@
         </DataTemplate>
     </Page.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="70,22,28,40">
+        <StackPanel Margin="40,22,28,40">
             <TextBlock x:Name="TitleText" Text="{core:T Nav.Downloads}" Style="{StaticResource H1}" />
             <WrapPanel Margin="0,12,0,0">
                 <Border Background="{StaticResource Bg1}" CornerRadius="10" Padding="14,10" Margin="0,0,10,8">

@@ -63,6 +63,9 @@ public sealed class UserPrefs
 
     // Playback
     public bool PreferDirectPlay { get; set; } = true;
+    /// <summary>Cast: always let the server convert (for TVs that cannot play the original file).</summary>
+    public bool CastAlwaysConvert { get; set; }
+    public string? CastDeviceId { get; set; }
     public long MaxStreamingBitrate { get; set; } = 120_000_000;
     public bool AutoPlayNext { get; set; } = true;
     public int NextCountdownSeconds { get; set; } = 10;

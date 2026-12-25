@@ -262,6 +262,114 @@ public static partial class SelfTest
         Podcasts.DeleteDownload(ep2.Id);
         Podcasts.Unsubscribe(TestFeed);
     }
+    // ------------------------------------------------------------ cast (fake TV + fake Chromecast from test/fake_cast.py)
+
+    private static async Task<System.Text.Json.JsonElement> FakeCastStateAsync()
+    {
+        using var http = new System.Net.Http.HttpClient();
+        var text = await http.GetStringAsync("http://127.0.0.1:8210/state");
+        return System.Text.Json.JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private static string J(System.Text.Json.JsonElement e, string dev, string key) =>
+        e.GetProperty(dev).TryGetProperty(key, out var v) ? (v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? "" : v.ToString()) : "";
+
+    private static async Task CastOnlineAsync()
+    {
+        using (var http = new System.Net.Http.HttpClient()) await http.GetStringAsync("http://127.0.0.1:8210/reset");
+        var api = AppState.Api!;
+        var (ep1, movie) = await TitlesAsync();
+        var other = await FindAsync("Movie", "Your Name");
+        var found = await Flimmer.Core.Cast.CastSession.SearchAsync();
+        var tv = found.FirstOrDefault(d => d.Kind == Flimmer.Core.Cast.CastKind.Dlna && d.Name == "Test-Fernseher");
+        var cc = found.FirstOrDefault(d => d.Kind == Flimmer.Core.Cast.CastKind.Chromecast && d.Name == "Test-Chromecast");
+        Check("cast: TV found (DLNA/SSDP)", tv != null, string.Join(", ", found.Select(d => d.Name)));
+        Check("cast: Chromecast found (mDNS)", cc != null, cc?.Host + ":" + cc?.Port);
+        if (tv == null || cc == null) return;
+
+        // ---- DLNA TV, streamed from the server through the relay
+        await Flimmer.Core.Cast.CastSession.SelectAsync(tv);
+        await Player.PlayerLauncher.PlayAsync(other, fromStart: true);
+        Check("cast: play goes to the TV, not to the player", Player.PlayerLauncher.Current == null && Flimmer.Core.Cast.CastSession.Current?.Id == other.Id);
+        var ok = await WaitFor(async () => J(await FakeCastStateAsync(), "dlna", "state") == "PLAYING", 20);
+        var st = await FakeCastStateAsync();
+        Check("cast: TV got the video and plays", ok, J(st, "dlna", "state"));
+        Check("cast: TV got title metadata", J(st, "dlna", "meta").Contains("Your Name"), J(st, "dlna", "meta").Length + " chars");
+        ok = await WaitFor(async () => (await FakeCastStateAsync()).GetProperty("dlna").GetProperty("fetch").ValueKind == System.Text.Json.JsonValueKind.Object, 30);
+        st = await FakeCastStateAsync();
+        var f = st.GetProperty("dlna").GetProperty("fetch");
+        Check("cast: TV loads the video through Flimmer's relay", ok && f.TryGetProperty("bytes", out var b1) && b1.GetInt32() > 100_000 && f.GetProperty("status").GetInt32() is 200 or 206,
+            f.ToString().Length > 200 ? f.ToString()[..200] : f.ToString());
+        Check("cast: relay hides the server address and needs the key", !J(st, "dlna", "uri").Contains(api.BaseUrl) && J(st, "dlna", "uri").Split('/').Length > 4, J(st, "dlna", "uri").Split('?')[0]);
+        Check("cast: position comes back from the TV", await WaitFor(() => Flimmer.Core.Cast.CastSession.Status.State == Flimmer.Core.Cast.CastState.Playing && Flimmer.Core.Cast.CastSession.Status.Position >= 1, 10),
+            $"{Flimmer.Core.Cast.CastSession.Status.State} {Flimmer.Core.Cast.CastSession.Status.Position:0.0} s");
+        await Flimmer.Core.Cast.CastSession.TogglePauseAsync();
+        Check("cast: pause reaches the TV", J(await FakeCastStateAsync(), "dlna", "state") == "PAUSED_PLAYBACK");
+        await Flimmer.Core.Cast.CastSession.SeekAsync(42);
+        Check("cast: seek reaches the TV", J(await FakeCastStateAsync(), "dlna", "seek") == "0:00:42");
+        await Flimmer.Core.Cast.CastSession.SetVolumeAsync(35);
+        Check("cast: volume reaches the TV", J(await FakeCastStateAsync(), "dlna", "volume") == "35");
+        await Flimmer.Core.Cast.CastSession.TogglePauseAsync();
+        await Task.Delay(11500); // a progress report goes out every 10 s
+        var sessions = await api.GetSessionsAsync();
+        var mine = sessions.FirstOrDefault(s => s.NowPlayingItem?.Id == other.Id);
+        Check("cast: the server sees what plays on the TV", mine != null, string.Join(", ", sessions.Select(s => s.Client + ":" + s.NowPlayingItem?.Name)));
+        await Flimmer.Core.Cast.CastSession.StopAsync();
+        st = await FakeCastStateAsync();
+        Check("cast: stop reaches the TV", J(st, "dlna", "state") == "STOPPED" && Flimmer.Core.Cast.CastSession.Current == null, J(st, "dlna", "state"));
+        // (Jellyfin keeps no resume point for videos under 5 minutes, so the stop itself is checked)
+        sessions = await api.GetSessionsAsync();
+        Check("cast: the server got the stop", sessions.All(s => s.NowPlayingItem?.Id != other.Id), string.Join(", ", sessions.Select(s => s.Client + ":" + s.NowPlayingItem?.Name)));
+        Check("cast: position kept for resuming", (other.UserData?.PlaybackPositionTicks ?? 0) > 40 * TimeSpan.TicksPerSecond, $"{(other.UserData?.PlaybackPositionTicks ?? 0) / TimeSpan.TicksPerSecond} s");
+
+        // ---- next episode when the TV reaches the end
+        var eps = (await api.GetEpisodesAsync(ep1.SeriesId!)).Where(e => e.LocationType != "Virtual").ToList();
+        await Player.PlayerLauncher.PlayAsync(ep1, fromStart: true);
+        await WaitFor(async () => J(await FakeCastStateAsync(), "dlna", "state") == "PLAYING", 20);
+        await WaitFor(() => Flimmer.Core.Cast.CastSession.Status.Position >= 1, 10);
+        using (var http = new System.Net.Http.HttpClient()) await http.GetStringAsync("http://127.0.0.1:8210/end");
+        var second = eps.Count > 1 ? eps[eps.FindIndex(e => e.Id == ep1.Id) + 1] : null;
+        Check("cast: end of the episode starts the next one on the TV", second != null && await WaitFor(() => Flimmer.Core.Cast.CastSession.Current?.Id == second.Id, 20)
+            && await WaitFor(async () => J(await FakeCastStateAsync(), "dlna", "state") == "PLAYING", 20), Flimmer.Core.Cast.CastSession.Current?.Name);
+        var ep1After = await api.GetItemAsync(ep1.Id);
+        Check("cast: finished episode marked as watched", ep1After.UserData?.Played == true);
+        await Flimmer.Core.Cast.CastSession.StopAsync();
+        try { await api.MarkUnplayedAsync(ep1.Id); } catch { }
+
+        // ---- Chromecast with a downloaded file (served by Flimmer itself)
+        await Flimmer.Core.Cast.CastSession.SelectAsync(cc);
+        var downloaded = OfflineStore.Playable(movie.Id) != null;
+        await Player.PlayerLauncher.PlayAsync(movie, fromStart: true);
+        ok = await WaitFor(async () => (await FakeCastStateAsync()).GetProperty("cast").GetProperty("fetch").ValueKind == System.Text.Json.JsonValueKind.Object, 30);
+        st = await FakeCastStateAsync();
+        f = st.GetProperty("cast").GetProperty("fetch");
+        Check("cast: Chromecast app started and video loaded", J(st, "cast", "launched") == "True" && J(st, "cast", "types").Contains("LOAD"), J(st, "cast", "types"));
+        Check($"cast: Chromecast loads the {(downloaded ? "downloaded file" : "video")} through the relay", ok && f.TryGetProperty("bytes", out var b2) && b2.GetInt32() > 100_000,
+            f.ToString().Length > 200 ? f.ToString()[..200] : f.ToString());
+        Check("cast: Chromecast plays", await WaitFor(() => Flimmer.Core.Cast.CastSession.Status.State == Flimmer.Core.Cast.CastState.Playing, 10), Flimmer.Core.Cast.CastSession.Status.State.ToString());
+        await Flimmer.Core.Cast.CastSession.TogglePauseAsync();
+        Check("cast: Chromecast pause", J(await FakeCastStateAsync(), "cast", "state") == "PAUSED");
+        await Flimmer.Core.Cast.CastSession.SeekAsync(30);
+        Check("cast: Chromecast seek", J(await FakeCastStateAsync(), "cast", "seek").StartsWith("30"));
+        await Flimmer.Core.Cast.CastSession.SetVolumeAsync(60);
+        Check("cast: Chromecast volume", J(await FakeCastStateAsync(), "cast", "volume") == "60");
+
+        // ---- Chromecast with conversion (HLS from the server through the relay)
+        AppState.Prefs.CastAlwaysConvert = true;
+        using (var http = new System.Net.Http.HttpClient()) await http.GetStringAsync("http://127.0.0.1:8210/reset");
+        await Flimmer.Core.Cast.CastSession.SelectAsync(null);
+        await Flimmer.Core.Cast.CastSession.SelectAsync(cc);
+        await Player.PlayerLauncher.PlayAsync(other, fromStart: true);
+        ok = await WaitFor(async () => (await FakeCastStateAsync()).GetProperty("cast").GetProperty("fetch").ValueKind == System.Text.Json.JsonValueKind.Object, 120);
+        st = await FakeCastStateAsync();
+        f = st.GetProperty("cast").GetProperty("fetch");
+        Check("cast: converted stream (HLS) reaches the Chromecast", ok && f.TryGetProperty("segment_bytes", out var sb) && sb.GetInt32() > 10_000,
+            f.ToString().Length > 260 ? f.ToString()[..260] : f.ToString());
+        AppState.Prefs.CastAlwaysConvert = false;
+        await Flimmer.Core.Cast.CastSession.SelectAsync(null);
+        st = await FakeCastStateAsync();
+        Check("cast: back to this PC stops the Chromecast", Flimmer.Core.Cast.CastSession.Device == null && J(st, "cast", "state") == "IDLE", J(st, "cast", "state"));
+    }
 }
 
 /// <summary>Stand-in player for the SyncPlay test: no window, no sound, just a clock.</summary>
@@ -298,4 +406,5 @@ internal sealed class FakeSyncTarget : ISyncTarget
     }
 
     public void Stop() { ItemId = null; _runningSince = null; }
+
 }

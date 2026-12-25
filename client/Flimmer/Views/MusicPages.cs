@@ -146,7 +146,7 @@ public static class MusicUi
 /// <summary>Base for the music pages: scrolling body, right-click menus.</summary>
 public abstract class MusicPage : Page
 {
-    protected readonly StackPanel Body = new() { Margin = new Thickness(70, 22, 28, 40) };
+    protected readonly StackPanel Body = new() { Margin = new Thickness(40, 22, 28, 40) };
 
     protected MusicPage()
     {
@@ -479,7 +479,7 @@ public sealed class NowPlayingPage : Page
         Foreground = MusicUi.B("Fg");
         _albumLink.Style = MusicUi.S("Ghost");
         _artist.Foreground = MusicUi.B("Fg2");
-        var root = new Grid { Margin = new Thickness(70, 26, 28, 20) };
+        var root = new Grid { Margin = new Thickness(40, 26, 28, 20) };
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var left = new StackPanel();

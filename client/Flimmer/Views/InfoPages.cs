@@ -10,7 +10,7 @@ namespace Flimmer.Views;
 /// <summary>Shared look for simple code-built pages.</summary>
 public abstract class SimplePage : Page
 {
-    protected readonly StackPanel Body = new() { Margin = new Thickness(70, 22, 28, 40) };
+    protected readonly StackPanel Body = new() { Margin = new Thickness(40, 22, 28, 40) };
 
     protected SimplePage(string title)
     {

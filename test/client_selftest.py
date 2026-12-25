@@ -46,6 +46,9 @@ def main():
     env.update(FLIMMER_HOME=str(HOME), FLIMMER_TEST_SERVER="http://127.0.0.1:8198",
                FLIMMER_TEST_USER=creds["user"]["name"], FLIMMER_TEST_PASS=creds["user"]["password"],
                FLIMMER_TEST_ADMIN=creds["admin"]["name"], FLIMMER_TEST_ADMIN_PASS=creds["admin"]["password"])
+    # fake TV + fake Chromecast on 127.0.0.1 (cast test); the relay listens on 127.0.0.1 only, mpv plays without sound
+    env.update(FLIMMER_SSDP_EXTRA="127.0.0.1:19000", FLIMMER_MDNS_EXTRA="127.0.0.1:15353", FLIMMER_CAST_BIND="127.0.0.1", FLIMMER_SILENT="1")
+    fake = subprocess.Popen([sys.executable, "-I", str(ROOT / "test" / "fake_cast.py")])
     # downloads go into the throw-away profile, not into the user's Videos folder
     (HOME / "settings.json").write_text(json.dumps({"DownloadFolder": str(HOME / "downloads")}), encoding="utf-8")
 
@@ -57,6 +60,7 @@ def main():
     subprocess.run(JF + ["start"], check=True)
     wait_ready()
     rc |= phase("sync", env)
+    fake.terminate()
     print("RESULT:", "ALL OK" if rc == 0 else "FAILURES")
     return rc
 

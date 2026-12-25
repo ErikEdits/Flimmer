@@ -89,6 +89,14 @@ public static class PlayerLauncher
             await SyncPlay.StartAsync(queue, 0, start);
             return;
         }
+        if (!sync && Flimmer.Core.Cast.CastSession.Device != null && item.Type != "TvChannel")
+        {
+            // "play on a device": the TV plays, Flimmer is the remote
+            _current?.Close();
+            MusicPlayer.Pause();
+            await Flimmer.Core.Cast.CastSession.PlayAsync(queue, 0, start);
+            return;
+        }
         _current?.Close();
         MusicPlayer.Pause(); // one thing at a time: a video pauses the music
         var view = new PlayerView(queue, start, sync);

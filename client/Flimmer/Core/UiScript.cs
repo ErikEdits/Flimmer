@@ -91,6 +91,44 @@ public static class UiScript
             dc.DrawRectangle(w.Background ?? Brushes.Black, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
         bmp.Render(bg);
         bmp.Render(root);
+        // windows on top of the main window (player controls sit in their own window over the video)
+        foreach (Window o in w.OwnedWindows)
+        {
+            if (!o.IsVisible || o.Content is not FrameworkElement oroot || oroot.ActualWidth < 1) continue;
+            try
+            {
+                var off = oroot.PointToScreen(new Point(0, 0)) - root.PointToScreen(new Point(0, 0));
+                var v = new DrawingVisual();
+                using (var dc = v.RenderOpen())
+                    dc.DrawRectangle(new VisualBrush(oroot), null, new Rect(off.X / dpi.DpiScaleX, off.Y / dpi.DpiScaleY, oroot.ActualWidth, oroot.ActualHeight));
+                bmp.Render(v);
+            }
+            catch { }
+        }
+        // open menus and popups (own little windows): drawn where they are on screen
+        // open menus (popups): the test window is off screen, so Windows moves popups onto the screen;
+        // they are drawn under the element they belong to instead
+        foreach (PresentationSource src in PresentationSource.CurrentSources)
+        {
+            if (src.RootVisual is not FrameworkElement pr || pr.GetType().Name != "PopupRoot" || !pr.IsVisible || pr.ActualWidth < 1) continue;
+            try
+            {
+                var target = (pr.Parent as System.Windows.Controls.Primitives.Popup)?.PlacementTarget as FrameworkElement
+                             ?? ((pr.Parent as System.Windows.Controls.Primitives.Popup)?.Child as System.Windows.Controls.ContextMenu)?.PlacementTarget as FrameworkElement;
+                var at = new Point(20, 20);
+                if (target != null && target.IsDescendantOf(root))
+                {
+                    var p = target.TransformToAncestor(root).Transform(new Point(0, target.ActualHeight));
+                    at = new Point(Math.Min(p.X, root.ActualWidth - pr.ActualWidth - 4), p.Y + 2);
+                    if (at.Y + pr.ActualHeight > root.ActualHeight) at.Y = Math.Max(0, p.Y - target.ActualHeight - pr.ActualHeight - 2);
+                }
+                var v = new DrawingVisual();
+                using (var dc = v.RenderOpen())
+                    dc.DrawRectangle(new VisualBrush(pr), null, new Rect(at.X, at.Y, pr.ActualWidth, pr.ActualHeight));
+                bmp.Render(v);
+            }
+            catch (Exception ex) { Log.Warn("snap popup: " + ex.Message); }
+        }
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

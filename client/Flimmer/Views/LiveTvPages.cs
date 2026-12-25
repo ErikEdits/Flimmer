@@ -68,7 +68,7 @@ public sealed class LiveTvPage : Page
         _view = view;
         _tab = tab;
         Foreground = MusicUi.B("Fg");
-        var top = new StackPanel { Margin = new Thickness(70, 22, 28, 0) };
+        var top = new StackPanel { Margin = new Thickness(40, 22, 28, 0) };
         top.Children.Add(new TextBlock { Text = view?.Name ?? Loc.T("Tv.Title"), Style = MusicUi.S("H1") });
         top.Children.Add(_tabsPanel);
         var dock = new DockPanel();
@@ -123,7 +123,7 @@ public sealed class LiveTvPage : Page
     }
 
     private static TextBlock Note(string t) => new() { Text = t, Style = MusicUi.S("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private static FrameworkElement Pad(UIElement e) => new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(70, 4, 28, 40), Child = e } };
+    private static FrameworkElement Pad(UIElement e) => new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Border { Padding = new Thickness(40, 4, 28, 40), Child = e } };
 
     private static string Hm(DateTime? utc) => utc?.ToLocalTime().ToString("HH:mm") ?? "";
 
@@ -211,7 +211,7 @@ public sealed class LiveTvPage : Page
         var width = (end - _guideStart).TotalMinutes * PxPerMin;
         var height = _channels.Count * RowH;
 
-        var grid = new Grid { Margin = new Thickness(70, 4, 0, 0) };
+        var grid = new Grid { Margin = new Thickness(40, 4, 0, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChanW) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeadH) });

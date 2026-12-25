@@ -15,6 +15,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         Nav.Frame = ContentFrame;
         MusicBarHost.Content = new NowPlayingBar();
+        CastBarHost.Content = new CastBar();
+        Core.Cast.CastSession.Changed += () =>
+        {
+            // the cast button shows in colour while a device is chosen
+            TopCast.Foreground = Core.Cast.CastSession.Device != null ? (System.Windows.Media.Brush)FindResource("Accent") : (System.Windows.Media.Brush)FindResource("Fg");
+            TopCast.ToolTip = Core.Cast.CastSession.Device is { } d ? string.Format(Loc.T("Cast.On"), d.Name) : Loc.T("Cast.Title");
+        };
         SourceInitialized += (_, _) => MediaControls.Init(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         Width = AppState.Device.WindowWidth;
         Height = AppState.Device.WindowHeight;
@@ -25,6 +32,7 @@ public partial class MainWindow : Window
         ContentFrame.Navigated += (_, _) =>
         {
             BackButton.Visibility = ContentFrame.CanGoBack && ContentFrame.Content is not HomePage ? Visibility.Visible : Visibility.Collapsed;
+            SetDrawer(false);
             SyncNavSelection();
         };
         AppState.OnlineChanged += OnOnlineChanged;
@@ -46,6 +54,7 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (DrawerOpen && e.Key == Key.Escape) { SetDrawer(false); e.Handled = true; return; }
             // full-size player: keys go to the player even if the main window has the focus
             if (Player.PlayerLauncher.Current is { IsMini: false } pv && PlayerLayer.Visibility == Visibility.Visible)
             {
@@ -142,9 +151,11 @@ public partial class MainWindow : Window
         UserName.Text = AppState.User.Name;
         UserInitial.Text = AppState.User.Name.Length > 0 ? AppState.User.Name[..1].ToUpperInvariant() : "?";
         ServerName.Text = AppState.Server.Name;
-        UserImage.Source = null;
+        TopUserInitial.Text = UserInitial.Text;
+        TopUserButton.ToolTip = $"{AppState.User.Name} · {AppState.Server.Name}";
+        UserImage.Source = TopUserImage.Source = null;
         if (AppState.User.ImageTag != null && AppState.Api != null)
-            UserImage.Source = await ImageCache.GetAsync(AppState.Api.UserImageUrl(AppState.User.Id, AppState.User.ImageTag), 80);
+            UserImage.Source = TopUserImage.Source = await ImageCache.GetAsync(AppState.Api.UserImageUrl(AppState.User.Id, AppState.User.ImageTag), 80);
         NavAdmin.Visibility = AppState.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         while (ContentFrame.CanGoBack) ContentFrame.RemoveBackEntry();
         OnOnlineChanged(AppState.IsOnline);
@@ -209,6 +220,19 @@ public partial class MainWindow : Window
                     break;
                 case "podcasts": Nav.Go(new PodcastsPage()); break;
                 case "sync": Nav.Go(new SyncPlayPage()); break;
+                case "menu": ((MainWindow)Application.Current.MainWindow).SetDrawer(true); break;
+                case "usermenu": { var w = (MainWindow)Application.Current.MainWindow; w.TopUser_Click(w, new RoutedEventArgs()); break; }
+                case "castmenu": { var w = (MainWindow)Application.Current.MainWindow; Views.CastDialog.Show(w.TopCast); break; }
+                case "cast": // cast:Name – first device found plays the title
+                    {
+                        var found = await Core.Cast.CastSession.SearchAsync();
+                        if (found.Count > 0 && await FindAsync() is { } ci)
+                        {
+                            await Core.Cast.CastSession.SelectAsync(found.First(d => d.Kind == Core.Cast.CastKind.Dlna));
+                            await Player.PlayerLauncher.PlayAsync(ci, fromStart: true);
+                        }
+                        break;
+                    }
                 case "podcast": Nav.Go(new PodcastPage(arg)); break;
                 case "photo": if (await FindAsync() is { } ph) await PhotoViewer.OpenSingleAsync(ph); break;
                 case "book": if (await FindAsync() is { } bk) Nav.Open(bk); break;
@@ -236,7 +260,7 @@ public partial class MainWindow : Window
 
     private async void OnOnlineChanged(bool online)
     {
-        OnlineDot.Fill = (System.Windows.Media.Brush)FindResource(online ? "Success" : "Warning");
+        OnlineDot.Fill = TopOnlineDot.Fill = (System.Windows.Media.Brush)FindResource(online ? "Success" : "Warning");
         OnlineText.Text = AppState.Device.ForceOffline ? Loc.T("Offline.Forced") : online ? Loc.T("Online") : Loc.T("Offline");
         OfflineBanner.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
         NavCalendar.IsEnabled = NavStats.IsEnabled = NavSearch.IsEnabled = NavHistory.IsEnabled = online;
@@ -254,6 +278,7 @@ public partial class MainWindow : Window
         NewEpisodeWatcher.Start();
         StartPodcastChecks();
         ServerSocket.Start();
+        DiscordRpc.Warmup();
     }
 
     /// <summary>Live connection: watching together and remote control from other Jellyfin apps.</summary>
@@ -403,13 +428,14 @@ public partial class MainWindow : Window
     private void UpdateSyncText()
     {
         var n = OfflineStore.PendingCount;
-        SyncText.Text = n > 0 ? string.Format(Loc.T("Sync.Pending"), n) : "";
+        SyncText.Text = TopSyncText.Text = n > 0 ? string.Format(Loc.T("Sync.Pending"), n) : "";
     }
 
     private void UpdateDownloadBadge()
     {
         var running = OfflineStore.AllDownloads().Count(d => d.State is DownloadState.Downloading or DownloadState.Queued);
-        DownloadBadge.Text = running > 0 ? running.ToString() : "";
+        DownloadBadge.Text = TopDownloadBadge.Text = running > 0 ? running.ToString() : "";
+        TopDownloadBadgeBox.Visibility = running > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ------------------------------------------------------------ nav clicks
@@ -433,6 +459,46 @@ public partial class MainWindow : Window
     }
 
     private void UserButton_Click(object s, RoutedEventArgs e) => AppState.SwitchUser();
+
+    // ------------------------------------------------------------ top bar and menu (like Jellyfin)
+
+    public bool DrawerOpen => Sidebar.Visibility == Visibility.Visible;
+
+    public void SetDrawer(bool open)
+    {
+        Sidebar.Visibility = DrawerShade.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open)
+        {
+            var anim = new System.Windows.Media.Animation.DoubleAnimation(-280, 0, TimeSpan.FromMilliseconds(160))
+            { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } };
+            var t = new System.Windows.Media.TranslateTransform();
+            Sidebar.RenderTransform = t;
+            t.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, anim);
+        }
+    }
+
+    private void Menu_Click(object s, RoutedEventArgs e) => SetDrawer(!DrawerOpen);
+    private void DrawerShade_Click(object s, MouseButtonEventArgs e) => SetDrawer(false);
+
+    internal void TopUser_Click(object s, RoutedEventArgs e)
+    {
+        var m = new ContextMenu { PlacementTarget = TopUserButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Item(string text, string glyph, Action a)
+        {
+            var mi = new MenuItem { Header = text, Icon = new TextBlock { Text = glyph, FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") } };
+            mi.Click += (_, _) => a();
+            m.Items.Add(mi);
+        }
+        m.Items.Add(new MenuItem { Header = $"{AppState.User?.Name} · {(AppState.IsOnline ? Loc.T("Online") : Loc.T("Offline"))}", IsEnabled = false });
+        m.Items.Add(new Separator());
+        Item(Loc.T("Nav.Settings"), "\uE713", () => Nav.Go(new SettingsPage()));
+        if (AppState.IsAdmin) Item(Loc.T("Nav.Admin"), "\uE7EF", () => Nav.Go(new AdminPage()));
+        Item(Loc.T("Nav.TvMode"), "\uE7F4", ToggleTvMode);
+        Item(Loc.T("Nav.SwitchUser"), "\uE748", AppState.SwitchUser);
+        m.IsOpen = true;
+    }
+
+    private void Cast_Click(object s, RoutedEventArgs e) => Views.CastDialog.Show(TopCast);
 
     // ------------------------------------------------------------ window
 

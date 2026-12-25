@@ -123,7 +123,7 @@ Dieser Test läuft in drei Phasen:
 1. **online**: Anmeldung, falsches Passwort, Bibliotheken, Suche, Streamen mit mpv, Fortschrittsmeldung und drei Downloads (2× Original, 1× 720p mit externen Untertiteln).
    Dazu Musik (stumm): Alben, Interpreten, Songtexte, Radio, Wiedergabe mit lückenlosem Übergang, Warteschlange bearbeiten, Zufall, Wiederholen, Equalizer, Album-Download mit Cover und Songtext.
 2. **offline**: Der Test-Server wird gestoppt. Geprüft werden die lokale Wiedergabe, gespeicherter Fortschritt, „gesehen“ und Favorit, dazu heruntergeladene Musik mit Songtext.
-   Außerdem Fotos (Ordner, Zeitstrahl, Originale), Bücher (EPUB, PDF, Comics, Lesestand, Download), Live-TV (Sender, Programm, Aufnahme planen und löschen, Livestream), Podcasts (Feed, Abo, Position merken, Download, neue Folgen) und Gemeinsam schauen (SyncPlay mit Ersatz-Player, Pause/Springen/Weiter, Chat mit zweiter Person).
+   Außerdem Fotos (Ordner, Zeitstrahl, Originale), Bücher (EPUB, PDF, Comics, Lesestand, Download), Live-TV (Sender, Programm, Aufnahme planen und löschen, Livestream), Podcasts (Feed, Abo, Position merken, Download, neue Folgen), Gemeinsam schauen (SyncPlay mit Ersatz-Player, Pause/Springen/Weiter, Chat mit zweiter Person) und Cast mit einem Ersatz-Fernseher und einem Ersatz-Chromecast aus `test\fake_cast.py` (finden, abspielen über das Relais, Pause, Springen, Lautstärke, nächste Folge, Umwandlung als HLS).
 3. **sync**: Der Server startet wieder. Prüft, ob Fortschritt, „gesehen“, Favorit und Offline-Sitzungen beim Server ankommen und ob der Konflikt-Fall richtig entschieden wird.
 
 Er benutzt das Wegwerf-Profil `test\client-home`.
@@ -136,19 +136,24 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.2.0)
+## Was der Client kann (Stand 0.3.0)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
   - mehrere Server und Profile, PIN pro Profil
   - automatischer Wechsel zwischen LAN- und Internet-Adresse
+- **Aufbau wie bei Jellyfin:**
+  - schmale Leiste oben: Menü, Zurück, Logo, Suche, Abspielen auf Gerät, Downloads, Profil (Einstellungen, Verwaltung, TV-Modus, Benutzer wechseln)
+  - das Menü links klappt nur bei Bedarf auf (Menü-Taste, Esc schließt es)
 - **Startseite und Bibliothek:**
+  - „Meine Medien“: jede Bibliothek als große Kachel
   - Startseite mit Banner, Weiterschauen, Als Nächstes, Favoriten und „Neu in …“; Reihen in den Einstellungen sortierbar
   - Bibliothek mit Sortierung, Filtern, A–Z, Raster/Liste und Postergröße
   - Suche nach Titeln und Personen, Favoriten, Verlauf
 - **Detailseite:** Staffeln, Folgen, Kapitel, Besetzung, ähnliche Titel, Versionen, technische Infos, offizielle Trailer (gestreamt oder vom Server, wenn das Plugin sie lädt).
 - **Player (libmpv, direkt im Hauptfenster):**
-  - Vorpuffern mit einstellbarer Wartezeit, Puffer-Vorrat (z. B. 120 s) und **Vorladen der nächsten Folge**, sobald die laufende Folge komplett im Puffer ist
+  - Vorpuffern: startet erst, wenn die eingestellten Sekunden Video geladen sind (auch nach einem Stocken); beim Pausieren lädt der Puffer weiter, der helle Streifen in der Zeitleiste zeigt, wie weit geladen ist
+  - Puffer-Vorrat (z. B. 120 s) und **Vorladen der nächsten Folge**, sobald die laufende Folge komplett im Puffer ist
   - Intro/Abspann überspringen, nächste Folge mit Countdown, „Schaust du noch?“
   - Untertitel- und Tonspur-Logik (z. B. japanischer Ton → deutsche Untertitel), Trickplay-Vorschau
   - Geschwindigkeit, Qualität, Versatz für Ton und Untertitel, Statistik, Screenshot
@@ -184,6 +189,12 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - Gruppen erstellen und beitreten; Pause, Weiter und Springen gelten für alle, zeitgleich nach der Server-Uhr
   - Chat in der Gruppe (Taste C im Player, braucht Plugin 1.1)
   - Fernsteuerung aus anderen Jellyfin-Apps („Abspielen auf Flimmer“, Pause, Lautstärke)
+- **Abspielen auf einem Gerät (Cast):**
+  - findet Fernseher und Lautsprecher mit DLNA sowie Chromecasts im Heimnetz (Knopf oben in der Leiste)
+  - Flimmer wird zur Fernbedienung: Pause, Springen, Lautstärke, nächste Folge (läuft auch automatisch weiter); der Fortschritt geht wie gewohnt an den Server
+  - das Gerät holt das Video über Flimmer, so klappt es auch, wenn der Server nur über VPN erreichbar ist; heruntergeladene Filme gehen ebenfalls
+  - „Immer umwandeln lassen“ für Fernseher, die die Originaldatei nicht abspielen
+  - beim ersten Mal fragt Windows, ob Flimmer im Netzwerk erreichbar sein darf: „Private Netzwerke“ erlauben, sonst kommt das Gerät nicht an das Video
 - **Offline und Sync:**
   - Fortschritt, „gesehen“, Favoriten und Bewertungen werden lokal gemerkt und beim Wiederverbinden zum Server übertragen
   - Konflikt: nachfragen oder „weiterer Fortschritt gewinnt“
@@ -197,8 +208,9 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
 ## Datenschutz
 
 - Die Podcast-Suche fragt das öffentliche Apple-Podcast-Verzeichnis (`itunes.apple.com`) mit dem Suchwort ab. Wer eine RSS-Adresse direkt einfügt, braucht die Suche nicht.
+- Beim Abspielen auf einem Gerät öffnet Flimmer einen kleinen Webserver im Heimnetz. Jede Adresse enthält einen zufälligen Schlüssel, nur das gewählte Gerät bekommt ihn.
 - Podcast-Feeds und -Folgen lädt Flimmer direkt von der Adresse des Podcasts, nicht über den Jellyfin-Server.
 
 ## Noch offen
 
-- Streamen auf andere Geräte (DLNA/Chromecast), Erweiterungen (Plugin-System)
+- Erweiterungen (Plugin-System)

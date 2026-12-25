@@ -151,6 +151,7 @@ public static partial class SelfTest
         await Step("live TV", LiveTvOnlineAsync);
         await Step("podcasts", PodcastsOnlineAsync);
         await Step("syncplay", SyncPlayOnlineAsync);
+        await Step("cast", CastOnlineAsync);
 
         // settings sync through the plugin
         AppState.Prefs.StartDelaySeconds = 7;

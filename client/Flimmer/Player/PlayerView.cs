@@ -50,6 +50,9 @@ public sealed class PlayerView : Grid
 
     // live state (written from the mpv thread, read on the UI thread)
     private double _pos, _dur, _cacheTime, _cacheDur;
+    private double _prebufferTarget;
+    private DateTime _lastBufferLog = DateTime.MinValue, _discordAt = DateTime.UtcNow;
+    private double _discordPos;
     private bool _paused = true, _buffering, _eof, _fileLoaded;
     private double _volume = 100;
     private bool _muted;
@@ -124,6 +127,7 @@ public sealed class PlayerView : Grid
         SizeChanged += (_, _) => SyncOverlay();
 
         _tick.Tick += (_, _) => OnTick();
+        DiscordRpc.PosterReady += OnPosterReady;
         _hide.Tick += (_, _) => HideControls();
         _clickTimer.Tick += (_, _) => { _clickTimer.Stop(); TogglePause(); };
         Power.KeepAwake(true);
@@ -158,7 +162,7 @@ public sealed class PlayerView : Grid
         m.SetOption("demuxer-max-bytes", $"{Math.Max(64, p.BufferMaxMb)}MiB");
         m.SetOption("demuxer-max-back-bytes", "256MiB");
         m.SetOption("cache-pause", "yes");
-        m.SetOption("cache-pause-wait", "3");
+        m.SetOption("cache-pause-wait", Math.Clamp(p.StartDelaySeconds, 3, 60).ToString(CultureInfo.InvariantCulture));
         // HDR
         m.SetOption("target-colorspace-hint", p.HdrToneMapping ? "auto" : "yes");
         m.SetOption("tone-mapping", "auto");
@@ -177,6 +181,7 @@ public sealed class PlayerView : Grid
         m.SetOption("screenshot-directory", Paths.Ensure(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Flimmer")));
         m.SetOption("screenshot-template", "%F_%P");
         m.SetOption("speed", p.DefaultSpeed.ToString(CultureInfo.InvariantCulture));
+        if (Environment.GetEnvironmentVariable("FLIMMER_SILENT") == "1") m.SetOption("ao", "null"); // tests: no sound
         m.Initialize();
 
         m.ObserveDouble("time-pos");
@@ -268,6 +273,7 @@ public sealed class PlayerView : Grid
         var delay = _entry.IsLocal || usePrefetch || SyncControlled ? 0 : Math.Clamp(AppState.Prefs.StartDelaySeconds, 0, 120);
         _prebuffering = delay > 0;
         _prebufferUntil = DateTime.UtcNow.AddSeconds(delay);
+        _prebufferTarget = delay;
         _mpv.Set("pause", true);
         _mpv.Set("start", startTicks > 0 ? (startTicks / (double)TimeSpan.TicksPerSecond).ToString("0.###", CultureInfo.InvariantCulture) : "none");
         if (usePrefetch)
@@ -410,8 +416,12 @@ public sealed class PlayerView : Grid
 
         if (_prebuffering && _fileLoaded)
         {
-            var left = (_prebufferUntil - now).TotalSeconds;
-            if (left <= 0)
+            // start when the wanted seconds of VIDEO are loaded (not just after waiting that long),
+            // or when the whole file is in the buffer
+            var have = Math.Max(0, _cacheTime - _pos);
+            var wholeFile = _dur > 0 && _cacheTime >= _dur - 1;
+            var left = Math.Max((_prebufferUntil - now).TotalSeconds, 0);
+            if ((left <= 0 && have >= _prebufferTarget) || wholeFile)
             {
                 _prebuffering = false;
                 HideBuffer();
@@ -419,11 +429,36 @@ public sealed class PlayerView : Grid
             }
             else
             {
-                ShowBuffer(string.Format(Loc.T("Player.Prebuffer"), Math.Ceiling(left), Math.Round(_cacheDur)));
+                ShowBuffer(string.Format(Loc.T("Player.Prebuffer"), Math.Round(Math.Min(have, _prebufferTarget)), _prebufferTarget));
             }
         }
         else if (_buffering) ShowBuffer(string.Format(Loc.T("Player.Buffering"), Math.Round(_cacheDur)));
         else if (_fileLoaded && !_prebuffering) HideBuffer();
+
+        // read the buffer directly (property-change events for the cache are not sent reliably, e.g. while paused)
+        if (_fileLoaded && _entry is { IsLocal: false })
+        {
+            var ct = _mpv.GetDouble("demuxer-cache-time", -1);
+            if (ct < 0) ct = _mpv.GetDouble("demuxer-cache-state/cache-end", -1);
+            if (ct >= 0) _cacheTime = ct;
+            var cd = _mpv.GetDouble("demuxer-cache-duration", -1);
+            if (cd >= 0) _cacheDur = cd;
+        }
+
+        if (_fileLoaded && !_paused && Math.Abs(_pos - _discordPos - (now - _discordAt).TotalSeconds) > 4)
+        {
+            _discordPos = _pos; _discordAt = now;
+            _ = UpdateDiscordAsync();
+        }
+        else if (_paused) { _discordPos = _pos; _discordAt = now; }
+
+        // diagnostics for buffer problems: one line every 15 s while streaming
+        if (_fileLoaded && _entry is { IsLocal: false } && (now - _lastBufferLog).TotalSeconds >= 15)
+        {
+            _lastBufferLog = now;
+            Log.Info($"buffer: pos {_pos:0} s, cache-time {_cacheTime:0} s, cache {_cacheDur:0} s, " +
+                     $"speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, method {(_entry.Url.Contains("master.m3u8") || _entry.Url.Contains("/stream.") ? "transcode" : "direct")}");
+        }
 
         // seek bar
         var w = _ui.SeekArea.ActualWidth;
@@ -794,7 +829,7 @@ public sealed class PlayerView : Grid
 
     private ContextMenu Menu(FrameworkElement target)
     {
-        var m = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        var m = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI") };
         m.Closed += (_, _) => _ui.Activate();
         return m;
     }
@@ -1226,9 +1261,11 @@ public sealed class PlayerView : Grid
         if (played && AppState.IsOnline) _ = DownloadManager.AutoDownloadNextAsync();
     }
 
+    private void OnPosterReady() => Dispatcher.BeginInvoke(() => { if (!_closing) _ = UpdateDiscordAsync(); });
+
     private async Task UpdateDiscordAsync()
     {
-        try { await DiscordRpc.SetWatchingAsync(Current, _pos, _dur, _paused); }
+        try { await DiscordRpc.SetWatchingAsync(Current, _pos, _dur, _paused && !_prebuffering); }
         catch { }
     }
 
@@ -1241,6 +1278,7 @@ public sealed class PlayerView : Grid
         _closing = true;
         SyncPlay.ChatReceived -= OnSyncChat;
         SyncPlay.Notice -= OnSyncNotice;
+        DiscordRpc.PosterReady -= OnPosterReady;
         Log.Info($"Player closed at {_pos:0} s");
         _tick.Stop();
         _hide.Stop();

@@ -14,6 +14,24 @@ public static class DiscordRpc
     private static NamedPipeClientStream? _pipe;
     private static string? _clientId;
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly Dictionary<string, (string? Image, string? Title, string? Sub)> PosterCache = new();
+    // latest-wins queue: Discord allows about 5 updates per 20 s, so only the newest state is sent
+    private static Dictionary<string, object?>? _pending;
+    private static bool _hasPending, _pumping;
+    private static DateTime _lastSent = DateTime.MinValue;
+
+    /// <summary>Opens the Discord connection early (at app start), so the first status shows at once.</summary>
+    public static void Warmup()
+    {
+        if (!AppState.Prefs.DiscordPresence || ClientId == null) return;
+        _ = Task.Run(async () =>
+        {
+            await Gate.WaitAsync();
+            try { await EnsureConnectedAsync(); }
+            catch { }
+            finally { Gate.Release(); }
+        });
+    }
 
     public static string? ClientId =>
         AppState.Plugin?.DiscordClientId is { Length: > 0 } id ? id
@@ -25,16 +43,26 @@ public static class DiscordRpc
         string title = item.IsEpisode ? item.SeriesName ?? item.Name : item.Name;
         string state = item.IsEpisode ? $"{item.EpisodeLabel} · {item.Name}" : item.ProductionYear?.ToString() ?? "";
         string? image = null;
-        if (AppState.IsOnline && AppState.HasPlugin("publicImage"))
+        if (PosterCache.TryGetValue(item.Id, out var cached))
         {
-            try
+            image = cached.Image;
+            if (!string.IsNullOrEmpty(cached.Title)) title = cached.Title!;
+            if (!string.IsNullOrEmpty(cached.Sub)) state = cached.Sub!;
+        }
+        else if (AppState.IsOnline && AppState.HasPlugin("publicImage"))
+        {
+            // send the status now with the Flimmer logo, the poster follows as soon as the server answers
+            var id = item.Id;
+            _ = Task.Run(async () =>
             {
-                var pi = await AppState.Api!.GetPublicImageAsync(item.Id);
-                image = pi.PosterUrl;
-                if (!string.IsNullOrEmpty(pi.Title)) title = pi.Title!;
-                if (!string.IsNullOrEmpty(pi.Subtitle)) state = pi.Subtitle!;
-            }
-            catch { }
+                try
+                {
+                    var pi = await AppState.Api!.GetPublicImageAsync(id);
+                    PosterCache[id] = (pi.PosterUrl, pi.Title, pi.Subtitle);
+                }
+                catch { PosterCache[id] = (null, null, null); }
+                PosterReady?.Invoke();
+            });
         }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var activity = new Dictionary<string, object?>
@@ -81,9 +109,46 @@ public static class DiscordRpc
 
     public static Task ClearAsync() => ClientId == null ? Task.CompletedTask : SendActivityAsync(null);
 
+    /// <summary>Raised when a poster lookup finished; the player sends its status again.</summary>
+    public static event Action? PosterReady;
+
     private static string Trim(string s) => s.Length <= 2 ? s + "  " : s.Length > 120 ? s[..120] : s;
 
-    private static async Task SendActivityAsync(Dictionary<string, object?>? activity)
+    private static Task SendActivityAsync(Dictionary<string, object?>? activity)
+    {
+        lock (PosterCache)
+        {
+            _pending = activity;
+            _hasPending = true;
+            if (_pumping) return Task.CompletedTask;
+            _pumping = true;
+        }
+        return Task.Run(PumpAsync);
+    }
+
+    private static async Task PumpAsync()
+    {
+        while (true)
+        {
+            Dictionary<string, object?>? next;
+            lock (PosterCache)
+            {
+                if (!_hasPending) { _pumping = false; return; }
+                next = _pending;
+                _hasPending = false;
+            }
+            var wait = TimeSpan.FromSeconds(4) - (DateTime.UtcNow - _lastSent);
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait);
+                lock (PosterCache) { if (_hasPending) { next = _pending; _hasPending = false; } }
+            }
+            await SendNowAsync(next);
+            _lastSent = DateTime.UtcNow;
+        }
+    }
+
+    private static async Task SendNowAsync(Dictionary<string, object?>? activity)
     {
         await Gate.WaitAsync();
         try

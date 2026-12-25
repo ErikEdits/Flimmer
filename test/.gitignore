@@ -2,3 +2,4 @@ jf-data/
 media/
 test-user.json
 __pycache__/
+fakecast-*.pem

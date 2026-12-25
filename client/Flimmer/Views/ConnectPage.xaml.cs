@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
@@ -52,12 +53,13 @@ public partial class ConnectPage : Page
             udp.Client.Bind(new IPEndPoint(IPAddress.Any, 0));
             var msg = Encoding.UTF8.GetBytes("Who is JellyfinServer?");
             await udp.SendAsync(msg, msg.Length, new IPEndPoint(IPAddress.Broadcast, 7359));
-            var until = DateTime.UtcNow.AddSeconds(3);
-            while (DateTime.UtcNow < until)
+            // the receive is cancelled after 3 s (an abandoned receive used to fail later as an "unobserved task")
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            while (true)
             {
-                var receive = udp.ReceiveAsync();
-                if (await Task.WhenAny(receive, Task.Delay(until - DateTime.UtcNow)) != receive) break;
-                var res = receive.Result;
+                UdpReceiveResult res;
+                try { res = await udp.ReceiveAsync(cts.Token); }
+                catch (OperationCanceledException) { break; }
                 try
                 {
                     using var doc = JsonDocument.Parse(res.Buffer);

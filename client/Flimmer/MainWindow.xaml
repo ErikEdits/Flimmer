@@ -8,18 +8,59 @@
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Grid>
     <Grid x:Name="Root">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SideCol" Width="230" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top bar (like Jellyfin): menu, back, logo … search, cast, downloads, user -->
+        <Border x:Name="TopBar" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Height="56" Panel.ZIndex="20">
+            <DockPanel Margin="8,0,12,0">
+                <Button x:Name="MenuButton" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE700;" Click="Menu_Click" ToolTip="{core:T Nav.Menu}" />
+                <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE72B;" Click="Back_Click" ToolTip="{core:T Nav.Back}" Visibility="Collapsed" />
+                <Button DockPanel.Dock="Left" Style="{StaticResource Ghost}" Click="NavHome_Click" Padding="8,4" Margin="4,0,0,0" ToolTip="{core:T Nav.Home}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="Assets/flimmer.png" Width="26" Height="26" />
+                        <TextBlock Text="Flimmer" FontSize="19" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="TopUserButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="4" Margin="6,0,0,0" Click="TopUser_Click">
+                    <Grid>
+                        <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{StaticResource Bg3}">
+                            <Grid>
+                                <TextBlock x:Name="TopUserInitial" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                <Image x:Name="TopUserImage" Stretch="UniformToFill" />
+                            </Grid>
+                        </Border>
+                        <Ellipse x:Name="TopOnlineDot" Width="11" Height="11" Fill="{StaticResource Success}" Stroke="{StaticResource Bg1}" StrokeThickness="2"
+                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                    </Grid>
+                </Button>
+                <Button x:Name="TopDownloads" DockPanel.Dock="Right" Style="{StaticResource Icon}" Click="NavDownloads_Click" ToolTip="{core:T Nav.Downloads}">
+                    <Grid>
+                        <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="TopDownloadBadgeBox" Background="{StaticResource Teal}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0" Visibility="Collapsed">
+                            <TextBlock x:Name="TopDownloadBadge" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Bg0}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                </Button>
+                <Button x:Name="TopCast" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xEC15;" Click="Cast_Click" ToolTip="{core:T Cast.Title}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE721;" Click="NavSearch_Click" ToolTip="{core:T Nav.Search}" />
+                <TextBlock x:Name="TopSyncText" DockPanel.Dock="Right" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Border />
+            </DockPanel>
+        </Border>
+
+        <!-- dims the page while the menu is open; a click closes the menu -->
+        <Rectangle x:Name="DrawerShade" Grid.Row="1" Fill="#99000000" Visibility="Collapsed" Panel.ZIndex="40" MouseLeftButtonDown="DrawerShade_Click" />
 
         <!-- Sidebar -->
-        <Border x:Name="Sidebar" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+        <Border x:Name="Sidebar" Grid.Row="1" Width="280" HorizontalAlignment="Left" Visibility="Collapsed" Panel.ZIndex="50"
+                Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.6" /></Border.Effect>
             <DockPanel Margin="12">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4,0,18">
-                    <Image Source="Assets/flimmer.png" Width="30" Height="30" />
-                    <TextBlock Text="Flimmer" FontSize="21" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
-                </StackPanel>
 
                 <!-- user + connection state -->
                 <Border DockPanel.Dock="Bottom" Background="{StaticResource Bg2}" CornerRadius="10" Padding="10" Margin="0,10,0,0">
@@ -91,7 +132,7 @@
         </Border>
 
         <!-- Content -->
-        <Grid Grid.Column="1">
+        <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -104,13 +145,14 @@
                 </DockPanel>
             </Border>
             <Frame x:Name="ContentFrame" Grid.Row="1" NavigationUIVisibility="Hidden" Focusable="False" />
-            <ContentControl x:Name="MusicBarHost" Grid.Row="2" Focusable="False" />
-            <Button x:Name="BackButton" Grid.Row="1" Style="{StaticResource Icon}" Content="&#xE72B;" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="14" Click="Back_Click" Background="#990E0C14" ToolTip="{core:T Nav.Back}" Visibility="Collapsed" Panel.ZIndex="10" />
+            <StackPanel Grid.Row="2">
+                <ContentControl x:Name="CastBarHost" Focusable="False" />
+                <ContentControl x:Name="MusicBarHost" Focusable="False" />
+            </StackPanel>
         </Grid>
 
         <!-- Full-window overlay for login / profile pick -->
-        <Frame x:Name="OverlayFrame" Grid.ColumnSpan="2" NavigationUIVisibility="Hidden" Visibility="Collapsed" Background="{StaticResource Bg0}" />
+        <Frame x:Name="OverlayFrame" Grid.RowSpan="2" Panel.ZIndex="60" NavigationUIVisibility="Hidden" Visibility="Collapsed" Background="{StaticResource Bg0}" />
     </Grid>
 
     <!-- Video player and trailers play right here, above the pages (outside the TV-mode scaling) -->

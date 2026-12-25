@@ -262,9 +262,10 @@ public sealed class SettingsPage : SimplePage
         into.Children.Clear();
         var names = new Dictionary<string, string>
         {
-            ["resume"] = Loc.T("Home.Resume"), ["nextup"] = Loc.T("Home.NextUp"), ["favorites"] = Loc.T("Home.Favorites"), ["latest"] = Loc.T("Set.HomeLatest"),
+            ["libraries"] = Loc.T("Home.MyMedia"), ["resume"] = Loc.T("Home.Resume"), ["nextup"] = Loc.T("Home.NextUp"), ["favorites"] = Loc.T("Home.Favorites"), ["latest"] = Loc.T("Set.HomeLatest"),
         };
-        var order = P.HomeRows.Concat(names.Keys).Distinct().Where(names.ContainsKey).ToList();
+        var saved = P.HomeRows.Contains("libraries") ? P.HomeRows : new[] { "libraries" }.Concat(P.HomeRows).ToList();
+        var order = saved.Concat(names.Keys).Distinct().Where(names.ContainsKey).ToList();
         for (var i = 0; i < order.Count; i++)
         {
             var key = order[i];
