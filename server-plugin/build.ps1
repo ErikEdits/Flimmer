@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.0.1.0 -Changelog "..."
 #
 # Result:
-#   dist\flimmer-companion_<version>.zip   (DLL + meta.json, upload as GitHub release asset "plugin-v<version>")
+#   dist\flimmer-companion_<version>.zip   (DLL + thumb.png + meta.json, upload as GitHub release asset "plugin-v<version>")
 #   manifest.json                          (repository manifest, MD5 checksum + sourceUrl updated)
 param(
     [string]$Version,
@@ -43,6 +43,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 if (Test-Path $zip) { Remove-Item $zip -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $dll $stage
+Copy-Item (Join-Path $root 'thumb.png') $stage
 
 $meta.version = $Version
 $meta.changelog = $Changelog
@@ -91,6 +92,7 @@ $package = [ordered]@{
     overview    = $meta.overview
     owner       = $meta.owner
     category    = $meta.category
+    imageUrl    = "https://raw.githubusercontent.com/$GitHubRepo/main/server-plugin/thumb.png"
     versions    = $versions
 }
 $manifestJson = ConvertTo-Json -InputObject @($package) -Depth 6

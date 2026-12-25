@@ -65,6 +65,7 @@ def copy_plugin():
     os.makedirs(plugdir, exist_ok=True)
     shutil.copy2(PLUGIN_DLL, plugdir)
     shutil.copy2(os.path.join(PLUGIN_DIR, "meta.json"), plugdir)
+    shutil.copy2(os.path.join(PLUGIN_DIR, "thumb.png"), plugdir)
     print("plugin copied to", plugdir)
 
 

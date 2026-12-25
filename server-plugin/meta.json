@@ -1,17 +1,18 @@
 {
     "category":  "General",
-    "changelog":  "Discord Rich Presence ohne Einrichtung: Die Flimmer-Anwendung ist jetzt Standard (Discord zeigt „Schaut Flimmer“). Eine eigene Anwendungs-ID ist nur noch optional.",
+    "changelog":  "Plugin zeigt in Jellyfin das Flimmer-Logo statt des Puzzleteils.",
     "description":  "Companion plugin for the Flimmer Windows client: settings sync, official trailers, episode calendar, public images for Discord Rich Presence, watch stats and offline sessions.",
     "guid":  "0af2e7be-2b3c-4515-a00e-7c7b19ad5aa1",
     "name":  "Flimmer Companion",
     "overview":  "Server-Erweiterung für den Flimmer-Client",
     "owner":  "ErikEdits",
     "targetAbi":  "12.4.0.0",
-    "timestamp":  "2026-12-25T11:35:51Z",
-    "version":  "1.3.0.0",
+    "timestamp":  "2026-12-25T12:06:15Z",
+    "version":  "1.3.1.0",
     "status":  "Active",
     "autoUpdate":  true,
     "assemblies":  [
                        "Jellyfin.Plugin.Flimmer.dll"
-                   ]
+                   ],
+    "imagePath":  "thumb.png"
 }
