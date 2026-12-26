@@ -59,6 +59,11 @@ public static class UiScript
                     case "snap": Snap(w, Path.Combine(dir, arg)); break;
                     case "snapweb": // the web part of the book reader (WebView2 is not in the WPF snapshot)
                         if (Flimmer.Views.BookReader.Current is { } br) await br.CaptureAsync(Path.Combine(dir, arg));
+                        else if (Flimmer.Views.TrailerView.Current is { } tv) await tv.CaptureAsync(Path.Combine(dir, arg));
+                        break;
+                    case "trailerstate": // logs what the trailer browser shows
+                        if (Flimmer.Views.TrailerView.Current is { } ts) Log.Info("trailer state: " + await ts.StateAsync());
+                        else Log.Info("trailer state: none");
                         break;
                     case "exit": App.Quit(); return;
                 }

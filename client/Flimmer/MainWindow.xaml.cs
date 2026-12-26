@@ -189,6 +189,15 @@ public partial class MainWindow : Window
                 case "stats": Nav.Go(new StatsPage()); break;
                 case "admin": Nav.Go(new AdminPage()); break;
                 case "details": if (await FindAsync() is { } d) Nav.Open(d); break;
+                case "trailer": // trailer:Name – opens the details page and its trailer (the server copy first)
+                    if (await FindAsync() is { } tr && AppState.Api != null)
+                    {
+                        Nav.Open(tr);
+                        var list = AppState.HasPlugin("trailers") ? (await AppState.Api.GetTrailersAsync(tr.Id)).Where(t => t.Official).ToList() : new();
+                        Log.Info("debug trailer: " + string.Join(", ", list.Select(t => t.Site + ":" + t.Name)));
+                        if (list.Count > 0) TrailerWindow.Open(Application.Current.MainWindow, list, tr.Name);
+                    }
+                    break;
                 case "play": if (await FindAsync() is { } p) await Player.PlayerLauncher.PlayAsync(p); break;
                 case "music":
                     if (AppState.Api != null && (await AppState.Api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == "music") is { } mv) Nav.Go(new MusicLibraryPage(mv));

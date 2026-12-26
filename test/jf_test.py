@@ -309,6 +309,37 @@ def livetv():
     print("live TV channels:", ", ".join(c["Name"] for c in ch.get("Items", [])))
 
 
+def fresh_guide():
+    """The XMLTV test guide covers yesterday to two days ahead from when it was made: rebuild it (and refresh the
+    server's guide) when less than a day is left, so the live TV checks do not fail on old test data."""
+    import datetime
+    import re
+    path = os.path.join(MEDIA, "LiveTV", "guide.xml")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        stops = re.findall(r'stop="(\d{14})', f.read())
+    last = max(datetime.datetime.strptime(s, "%Y%m%d%H%M%S").replace(tzinfo=datetime.timezone.utc) for s in stops) if stops else None
+    if last and last - datetime.datetime.now(datetime.timezone.utc) > datetime.timedelta(days=1):
+        print("test TV guide ok until", last.strftime("%Y-%m-%d %H:%M UTC"))
+        return
+    sys.path.insert(0, HERE)
+    import make_media
+    make_media.make_livetv(False)
+    wait_up()
+    token, _ = login("admin")
+    tasks = req("GET", "/ScheduledTasks", token=token)
+    guide = next(t for t in tasks if t.get("Key") == "RefreshGuide")
+    before = guide.get("LastExecutionResult", {}).get("EndTimeUtc")
+    req("POST", f"/ScheduledTasks/Running/{guide['Id']}", token=token)
+    for _ in range(120):
+        time.sleep(1)
+        t = req("GET", f"/ScheduledTasks/{guide['Id']}", token=token)
+        if t.get("State") == "Idle" and t.get("LastExecutionResult", {}).get("EndTimeUtc") != before:
+            break
+    print("test TV guide rebuilt and refreshed")
+
+
 def add_missing_libraries():
     """Adds libraries that a newer version of this script knows (e.g. Musik) to an existing test server."""
     wait_up()
@@ -355,6 +386,6 @@ def all_steps():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    {"setup": setup, "init": init, "show": show, "rescan": rescan, "libraries": add_missing_libraries, "livetv": livetv, "streams-start": streams_start,
+    {"setup": setup, "init": init, "show": show, "rescan": rescan, "libraries": add_missing_libraries, "livetv": livetv, "guide": fresh_guide, "streams-start": streams_start,
      "streams-stop": streams_stop, "copy": copy_plugin, "start": start,
      "stop": stop, "status": status, "restart": restart, "all": all_steps}[cmd]()

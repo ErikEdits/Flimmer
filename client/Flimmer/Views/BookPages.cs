@@ -228,6 +228,8 @@ public sealed class BookReader : DockPanel, ILayerView
         {
             var file = await FetchAsync();
             var ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is not (".epub" or ".pdf" or ".cbz" or ".cbr" or ".cb7" or ".cbt" or ".zip" or ".rar" or ".7z"))
+                ext = Sniff(file) ?? ext; // the server did not say the type (e.g. PDFs have no container): look at the file itself
             var start = _fromStart ? 0 : SavedPosition(_book);
             switch (ext)
             {
@@ -273,6 +275,33 @@ public sealed class BookReader : DockPanel, ILayerView
             await src.CopyToAsync(dst);
         File.Move(tmp, path, true);
         return path;
+    }
+
+    /// <summary>Guesses a book's type from the first bytes of the file: PDF, EPUB (zip with an epub mimetype), comic archives.</summary>
+    internal static string? Sniff(string file)
+    {
+        try
+        {
+            var head = new byte[64];
+            int n;
+            using (var fs = File.OpenRead(file)) n = fs.Read(head, 0, head.Length);
+            if (n >= 5 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F' && head[4] == '-') return ".pdf";
+            if (n >= 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4)
+            {
+                using var zip = System.IO.Compression.ZipFile.OpenRead(file);
+                var mime = zip.GetEntry("mimetype");
+                if (mime != null)
+                {
+                    using var r = new StreamReader(mime.Open());
+                    if (r.ReadToEnd().Trim() == "application/epub+zip") return ".epub";
+                }
+                return zip.GetEntry("META-INF/container.xml") != null ? ".epub" : ".cbz";
+            }
+            if (n >= 4 && head[0] == 'R' && head[1] == 'a' && head[2] == 'r' && head[3] == '!') return ".cbr";
+            if (n >= 6 && head[0] == '7' && head[1] == 'z' && head[2] == 0xBC && head[3] == 0xAF && head[4] == 0x27 && head[5] == 0x1C) return ".cb7";
+        }
+        catch (Exception ex) { Log.Warn("book type: " + ex.Message); }
+        return null;
     }
 
     // ------------------------------------------------------------ paged (PDF, comics)

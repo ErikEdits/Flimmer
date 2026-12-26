@@ -54,6 +54,7 @@ def main():
 
     subprocess.run(JF + ["start"], check=True)
     wait_ready()
+    subprocess.run(JF + ["guide"], check=True)
     rc = phase("online", env)
     subprocess.run(JF + ["stop"], check=True)
     rc |= phase("offline", env)

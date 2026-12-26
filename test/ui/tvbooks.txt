@@ -1,0 +1,31 @@
+size:1400x860
+wait:4
+page:livetv
+wait:4
+snap:out/tv-channels.png
+page:livetv:guide
+wait:4
+snap:out/tv-guide.png
+page:tvprogram
+wait:3
+snap:out/tv-program.png
+key:Escape
+page:book:Das Testbuch
+wait:3
+snap:out/book-details.png
+page:read:Das Testbuch
+wait:5
+snap:out/book-reader.png
+snapweb:out/book-reader-web.png
+key:Escape
+wait:1
+page:read:Testcomic
+wait:5
+snap:out/comic-reader.png
+key:Escape
+wait:1
+page:read:Testheft
+wait:5
+snap:out/pdf-reader.png
+snapweb:out/pdf-reader-web.png
+exit

@@ -1,0 +1,9 @@
+size:1400x860
+wait:4
+page:read:Testheft
+wait:5
+snap:out/pdf-reader.png
+key:Right
+wait:2
+snap:out/pdf-reader-2.png
+exit

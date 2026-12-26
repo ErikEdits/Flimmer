@@ -24,12 +24,16 @@ public sealed class TrailerView : DockPanel
 {
     private readonly WebView2 _web = new();
     private readonly List<FlimmerTrailer> _trailers;
+
+    /// <summary>The trailer view that is open right now (tests).</summary>
+    public static TrailerView? Current { get; private set; }
     private string _folder = "";
     private bool _closed;
 
     public TrailerView(List<FlimmerTrailer> trailers, string title)
     {
         _trailers = trailers;
+        Current = this;
         Background = Brushes.Black;
         var bar = new DockPanel { Background = (Brush)Application.Current.FindResource("Bg1"), Height = 52 };
         var close = new Button { Content = "\uE8BB", Style = (Style)Application.Current.FindResource("Icon"), ToolTip = Loc.T("Player.Close"), Margin = new Thickness(0, 0, 8, 0) };
@@ -76,6 +80,7 @@ public sealed class TrailerView : DockPanel
             // A real https origin for the embed (YouTube refuses embeds without a referrer)
             _web.CoreWebView2.SetVirtualHostNameToFolderMapping("flimmer.local", _folder, CoreWebView2HostResourceAccessKind.Allow);
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            if (Environment.GetEnvironmentVariable("FLIMMER_SILENT") == "1") _web.CoreWebView2.IsMuted = true; // tests: no sound
             _web.CoreWebView2.NewWindowRequested += (_, e) =>
             {
                 e.Handled = true;
@@ -112,10 +117,30 @@ public sealed class TrailerView : DockPanel
         _web.CoreWebView2.Navigate("https://flimmer.local/trailer.html?" + key);
     }
 
+    /// <summary>Test hook: the browser's address and, for a stored trailer, the video's time and size.</summary>
+    public async Task<string> StateAsync()
+    {
+        if (_web.CoreWebView2 == null) return "no browser";
+        var js = "(()=>{const v=document.querySelector('video');return v?('video t='+v.currentTime.toFixed(1)+' dur='+(v.duration||0).toFixed(1)+' size='+v.videoWidth+'x'+v.videoHeight+' paused='+v.paused+' err='+(v.error?v.error.code:0)):'no video';})()";
+        var r = await _web.CoreWebView2.ExecuteScriptAsync(js);
+        var url = _web.CoreWebView2.Source;
+        var q = url.IndexOf('?');
+        return (q < 0 ? url : url[..q]) + " | " + r.Trim('"');
+    }
+
+    public async Task<bool> CaptureAsync(string path)
+    {
+        if (_web.CoreWebView2 == null) return false;
+        await using var fs = File.Create(path);
+        await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, fs);
+        return true;
+    }
+
     public void Close()
     {
         if (_closed) return;
         _closed = true;
+        if (Current == this) Current = null;
         ((MainWindow)Application.Current.MainWindow).HidePlayer(this);
         _web.Dispose();
     }

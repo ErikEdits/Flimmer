@@ -1,0 +1,13 @@
+size:1400x860
+wait:4
+page:details:Your Name
+wait:4
+snap:out/trailer-details.png
+page:trailer:Your Name
+wait:8
+trailerstate
+snapweb:out/trailer-server-web.png
+snap:out/trailer-server.png
+wait:4
+trailerstate
+exit
