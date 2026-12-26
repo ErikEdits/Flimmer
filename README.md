@@ -140,7 +140,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.0)
+## Was der Client kann (Stand 0.3.1)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
