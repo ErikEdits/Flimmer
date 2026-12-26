@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "test"))
 import jf_test as jf  # noqa: E402
 
-EXE = ROOT / "client" / "Flimmer" / "bin" / "Debug" / "net10.0-windows10.0.19041.0" / "Flimmer.exe"
+# FLIMMER_TEST_EXE: test another build, e.g. dist\publish\Flimmer.exe before a release
+EXE = Path(os.environ.get("FLIMMER_TEST_EXE") or ROOT / "client" / "Flimmer" / "bin" / "Debug" / "net10.0-windows10.0.19041.0" / "Flimmer.exe")
 HOME = ROOT / "test" / "client-home"
 WEB = 'MediaBrowser Client="Jellyfin Web", Device="Firefox", DeviceId="fake-browser-presence", Version="10.10.0"'
 fails = 0
