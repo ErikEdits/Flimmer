@@ -51,6 +51,30 @@ public sealed class Tray : IDisposable
     }
 }
 
+/// <summary>"Start with Windows": a value in HKCU\...\Run that starts Flimmer hidden in the tray.</summary>
+public static class Autostart
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static void Apply(bool on)
+    {
+        // test profiles and debugging never touch the real Windows start
+        if (Environment.GetEnvironmentVariable("FLIMMER_HOME") != null || System.Diagnostics.Debugger.IsAttached)
+        {
+            Log.Info($"autostart (test, not written): {(on ? "on" : "off")}");
+            return;
+        }
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey);
+            var exe = Environment.ProcessPath;
+            if (on && exe != null) key.SetValue("Flimmer", $"\"{exe}\" --background");
+            else if (key.GetValue("Flimmer") != null) key.DeleteValue("Flimmer");
+        }
+        catch (Exception ex) { Log.Warn("autostart: " + ex.Message); }
+    }
+}
+
 /// <summary>Second start of the exe brings the running window to the front.</summary>
 public static class SingleInstance
 {

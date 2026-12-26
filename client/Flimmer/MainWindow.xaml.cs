@@ -288,6 +288,7 @@ public partial class MainWindow : Window
         StartPodcastChecks();
         ServerSocket.Start();
         DiscordRpc.Warmup();
+        OtherDevicePresence.Start();
     }
 
     /// <summary>Live connection: watching together and remote control from other Jellyfin apps.</summary>
@@ -595,7 +596,8 @@ public partial class MainWindow : Window
     public void BringToFront()
     {
         Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        ShowInTaskbar = true;
+        if (WindowState == WindowState.Minimized) WindowState = AppState.Device.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
         Activate();
         Topmost = true;
         Topmost = false;

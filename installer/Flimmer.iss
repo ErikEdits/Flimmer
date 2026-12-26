@@ -1,6 +1,6 @@
 ; Flimmer installer (Inno Setup 6). Built by installer\build.ps1 – do not edit the version here by hand.
 #ifndef AppVersion
-  #define AppVersion "0.3.1"
+  #define AppVersion "0.3.2"
 #endif
 #define PublishDir "..\dist\publish"
 
@@ -54,3 +54,11 @@ Filename: "{app}\Flimmer.exe"; Description: "{cm:LaunchProgram,Flimmer}"; Flags:
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
+
+[Code]
+// Flimmer itself writes its "start with Windows" entry; it goes away with the uninstall
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Flimmer');
+end;

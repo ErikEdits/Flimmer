@@ -178,11 +178,13 @@ public sealed class SettingsPage : SimplePage
         var ge = Section(Loc.T("Set.General"));
         Choice(ge, Loc.T("Set.Language"), D.Language, new[] { ("de", "Deutsch"), ("en", "English") }, v => { D.Language = v; SaveDevice(); Dialogs.Info(Loc.T("Set.RestartNeeded")); });
         Toggle(ge, Loc.T("Set.Tray"), D.MinimizeToTray, v => { D.MinimizeToTray = v; SaveDevice(); });
+        Toggle(ge, Loc.T("Set.Autostart"), D.StartWithWindows, v => { D.StartWithWindows = v; SaveDevice(); Autostart.Apply(v); }, Loc.T("Set.AutostartHint"));
         Toggle(ge, Loc.T("Set.TvMode"), D.TvMode, v => { if (v != D.TvMode) (Application.Current.MainWindow as MainWindow)?.ToggleTvMode(); }, Loc.T("Set.TvModeHint"));
         Toggle(ge, Loc.T("Set.Backdrops"), P.ShowBackdrops, v => { P.ShowBackdrops = v; SavePrefs(); });
         Toggle(ge, Loc.T("Set.NotifyEpisodes"), P.NotifyNewEpisodes, v => { P.NotifyNewEpisodes = v; SavePrefs(); });
         Toggle(ge, Loc.T("Set.Discord"), P.DiscordPresence, v => { P.DiscordPresence = v; SavePrefs(); if (!v) _ = DiscordRpc.ClearAsync(); },
             AppState.Plugin?.DiscordClientId is { Length: > 0 } ? Loc.T("Set.DiscordFromServer") : Loc.T("Set.DiscordHint"));
+        Toggle(ge, Loc.T("Set.DiscordOther"), P.DiscordOtherDevices, v => { P.DiscordOtherDevices = v; SavePrefs(); }, Loc.T("Set.DiscordOtherHint"));
         if (AppState.Plugin?.DiscordClientId is not { Length: > 0 })
             Text(ge, Loc.T("Set.DiscordId"), D.DiscordClientId ?? "", v => { D.DiscordClientId = v; SaveDevice(); });
         Text(ge, Loc.T("Set.Jellyseerr"), D.JellyseerrUrl ?? AppState.Plugin?.JellyseerrUrl ?? "", v => { D.JellyseerrUrl = v; SaveDevice(); }, Loc.T("Set.JellyseerrHint"));

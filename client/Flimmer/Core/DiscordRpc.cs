@@ -76,7 +76,7 @@ public static class DiscordRpc
                 ["large_text"] = Trim(title),
             },
         };
-        if (!paused && durationSec > 0)
+        if (!paused && durationSec > positionSec)
         {
             activity["timestamps"] = new Dictionary<string, long>
             {
@@ -99,7 +99,7 @@ public static class DiscordRpc
             ["state"] = Trim(paused ? Loc.T("Discord.Paused") + " · " + artist : artist.Length > 0 ? artist : item.Album ?? "Flimmer"),
             ["assets"] = new Dictionary<string, object?> { ["large_image"] = "flimmer", ["large_text"] = Trim(item.Album ?? item.Name) },
         };
-        if (!paused && durationSec > 0)
+        if (!paused && durationSec > positionSec)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             activity["timestamps"] = new Dictionary<string, long> { ["start"] = now - (long)positionSec, ["end"] = now + (long)(durationSec - positionSec) };
@@ -148,8 +148,18 @@ public static class DiscordRpc
         }
     }
 
+    /// <summary>Test profiles (FLIMMER_HOME) only log the status, so a test run never changes the real Discord status.</summary>
+    private static bool LogOnly => Environment.GetEnvironmentVariable("FLIMMER_HOME") != null
+        && Environment.GetEnvironmentVariable("FLIMMER_DISCORD_REAL") != "1";
+
     private static async Task SendNowAsync(Dictionary<string, object?>? activity)
     {
+        if (LogOnly)
+        {
+            Log.Info(activity == null ? "discord (test, not sent): clear"
+                : $"discord (test, not sent): type={activity["type"]} details={activity["details"]} state={activity["state"]}");
+            return;
+        }
         await Gate.WaitAsync();
         try
         {

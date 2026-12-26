@@ -71,6 +71,12 @@ Wichtig: Es ist die **Application ID** (eine reine Zahl), kein Bot-Token und kei
 Die **Discord-Desktop-App** muss auf demselben PC laufen (Discord im Browser geht nicht).
 In Discord muss *Einstellungen → Aktivitätsdatenschutz → „Aktuelle Aktivität als Statusmeldung anzeigen“* an sein.
 
+**Discord-Status beim Schauen im Browser (ab Flimmer 0.3.2):** Schaust du Jellyfin im Browser, am Fernseher oder am Handy,
+zeigt Discord das auch – solange Flimmer auf deinem PC läuft. Flimmer startet dafür mit Windows unsichtbar im Tray
+(unten rechts) und fragt den Server alle paar Sekunden, was dein Konto gerade abspielt.
+Der Browser selbst kann nicht mit Discord sprechen, deshalb braucht es Flimmer dafür.
+Abschalten geht unter *Einstellungen → Allgemein* („Mit Windows im Hintergrund starten“ und „Discord-Status auch beim Schauen im Browser …“).
+
 ### Schritt 3: Flimmer auf dem PC installieren
 
 1. Unter [Releases](https://github.com/ErikEdits/Flimmer/releases/latest) die Datei **`Flimmer-Setup-….exe`** herunterladen.
@@ -140,7 +146,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.1)
+## Was der Client kann (Stand 0.3.2)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -205,7 +211,8 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - Sync-Protokoll
 - **Sonstiges:**
   - Kalender, Statistik, Server-Verwaltung (für Admins)
-  - Discord-Status, Benachrichtigungen bei neuen Folgen
+  - Discord-Status, auch beim Schauen im Browser oder auf anderen Geräten (Flimmer im Tray)
+  - Benachrichtigungen bei neuen Folgen, Start mit Windows im Hintergrund
   - Tray-Symbol, Controller-Steuerung, TV-Modus (F11)
   - Deutsch/Englisch
 

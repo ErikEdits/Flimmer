@@ -51,7 +51,18 @@ public partial class App : Application
         MainWindow = win;
         Tray = new Tray(win);
         Gamepad.Start();
-        win.Show();
+        Autostart.Apply(AppState.Device.StartWithWindows);
+        if (e.Args.Contains("--background"))
+        {
+            // started with Windows: only the tray icon; the window loads (login, Discord status) hidden
+            Log.Info("start in the background (tray)");
+            win.ShowActivated = false;
+            win.ShowInTaskbar = false;
+            win.WindowState = WindowState.Minimized;
+            win.Show();
+            win.Hide();
+        }
+        else win.Show();
     }
 
     private void OnUiException(object sender, DispatcherUnhandledExceptionEventArgs e)

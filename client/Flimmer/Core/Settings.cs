@@ -8,6 +8,8 @@ public sealed class DeviceSettings
     public string Language { get; set; } = "de";
     public string DeviceId { get; set; } = Guid.NewGuid().ToString("N");
     public bool MinimizeToTray { get; set; } = true;
+    /// <summary>Start with Windows, hidden in the tray (so Discord also shows what is played in the browser).</summary>
+    public bool StartWithWindows { get; set; } = true;
     public bool HardwareDecoding { get; set; } = true;
     public bool TvMode { get; set; }
     public int PosterSize { get; set; } = 160;
@@ -88,6 +90,8 @@ public sealed class UserPrefs
     public bool AutoPlayTrailers { get; set; } = true;
     public bool PlayThemeMusic { get; set; } = true;
     public bool DiscordPresence { get; set; } = true;
+    /// <summary>Discord status also for playback in other Jellyfin apps of this account (browser, TV, phone).</summary>
+    public bool DiscordOtherDevices { get; set; } = true;
     public bool NotifyNewEpisodes { get; set; } = true;
 
     // Downloads

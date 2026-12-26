@@ -328,12 +328,15 @@ public sealed class SearchHintResult
 public sealed class SessionInfo
 {
     public string Id { get; set; } = "";
+    public string? UserId { get; set; }
     public string? UserName { get; set; }
     public string? Client { get; set; }
+    public string? DeviceId { get; set; }
     public string? DeviceName { get; set; }
     public BaseItem? NowPlayingItem { get; set; }
     public PlayState? PlayState { get; set; }
     public DateTime? LastActivityDate { get; set; }
+    public DateTime? LastPlaybackCheckIn { get; set; }
 }
 
 public sealed class PlayState
