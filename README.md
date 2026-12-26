@@ -1,4 +1,4 @@
-# Flimmer – eigener Jellyfin-Client für Windows
+# Flimmer – eigener Jellyfin-Client für Windows ...
 
 Flimmer ist ein Windows-Programm (WPF, .NET 10) für einen bestehenden Jellyfin-Server, mit Offline-Downloads.
 Es gibt keinen eigenen Server: Du meldest dich mit deinem Jellyfin-Konto an, per Benutzername/Passwort oder Quick Connect.
