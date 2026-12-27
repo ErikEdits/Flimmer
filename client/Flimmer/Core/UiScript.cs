@@ -91,6 +91,12 @@ public static class UiScript
                         break;
                     case "pause": Flimmer.Player.PlayerLauncher.Current?.RemotePlaystate("PlayPause", null); break;
                     case "controls": Flimmer.Player.PlayerLauncher.Current?.ScriptShowControls(); break;
+                    case "overlay": Flimmer.Player.PlayerLauncher.Current?.ScriptOverlay(arg != "off"); break; // overlay:off|on
+                    case "stats": Flimmer.Player.PlayerLauncher.Current?.ScriptStats(); break;
+                    case "frame": // frame:<file.png> – the decoded video frame only (its time goes into the log)
+                        Log.Info($"frame {arg} at {Flimmer.Player.PlayerLauncher.Current?.ScriptPos():0.000} s");
+                        Flimmer.Player.PlayerLauncher.Current?.CaptureFrame(Path.Combine(dir, arg));
+                        break;
                     case "clip": // clip:<seconds>:<file.mkv> – the next seconds of the playing video from the buffer
                     {
                         var parts = arg.Split(':', 2);

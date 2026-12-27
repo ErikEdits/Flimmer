@@ -12,7 +12,7 @@
     <RootNamespace>Flimmer</RootNamespace>
     <AssemblyName>Flimmer</AssemblyName>
     <ApplicationIcon>Assets\flimmer.ico</ApplicationIcon>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
     <Product>Flimmer</Product>
     <Company>ErikEdits</Company>

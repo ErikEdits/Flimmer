@@ -146,7 +146,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.2)
+## Was der Client kann (Stand 0.3.3)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -167,6 +167,8 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - Intro/Abspann überspringen, nächste Folge mit Countdown, „Schaust du noch?“
   - Untertitel- und Tonspur-Logik (z. B. japanischer Ton → deutsche Untertitel), Trickplay-Vorschau
   - Geschwindigkeit, Qualität, Versatz für Ton und Untertitel, Statistik, Screenshot
+  - **F9 = Bildfehler melden:** schreibt Stelle, Messwerte und das dekodierte Bild (`glitch-….png`) in den Log-Ordner; Warnungen von mpv, verworfene und verspätete Bilder stehen ebenfalls im Log
+  - TV-Aufnahmen mit Zeilensprung werden automatisch entflechtet; häufen sich Decoderfehler, dekodiert die CPU statt der Grafikkarte
   - Mini-Player in der Ecke, Vollbild, frei belegbare Tasten
 - **Downloads:**
   - Warteschlange, Fortsetzen nach Abbruch, Qualitätsstufen, Download „heute Nacht“

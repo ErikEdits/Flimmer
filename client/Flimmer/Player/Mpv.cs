@@ -21,6 +21,7 @@ public sealed class Mpv : IDisposable
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern void mpv_wakeup(IntPtr ctx);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern void mpv_free(IntPtr data);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern IntPtr mpv_error_string(int error);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern int mpv_request_log_messages(IntPtr ctx, byte[] minLevel);
 
     private enum Format { None = 0, String = 1, OsdString = 2, Flag = 3, Int64 = 4, Double = 5, Node = 6 }
 
@@ -55,6 +56,15 @@ public sealed class Mpv : IDisposable
         public int error;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MpvEventLogMessage
+    {
+        public IntPtr prefix;
+        public IntPtr level;
+        public IntPtr text;
+        public int log_level;
+    }
+
     private IntPtr _ctx;
     private Thread? _eventThread;
     private volatile bool _disposed;
@@ -62,6 +72,12 @@ public sealed class Mpv : IDisposable
     /// <summary>Raised on the mpv event thread: property name and value (double, bool, long, string or null).</summary>
     public event Action<string, object?>? PropertyChanged;
     public event Action<EventId, int>? Event; // id, end-file reason (or 0)
+
+    /// <summary>Raised on the mpv event thread for mpv's own messages: module, level, text.</summary>
+    public event Action<string, string, string>? LogMessage;
+
+    /// <summary>Asks mpv for its messages from this level up (fatal, error, warn, info, v).</summary>
+    public void RequestLogMessages(string minLevel) => mpv_request_log_messages(_ctx, U8(minLevel));
 
     public Mpv()
     {
@@ -176,6 +192,10 @@ public sealed class Mpv : IDisposable
                             };
                         }
                         PropertyChanged?.Invoke(name, value);
+                        break;
+                    case EventId.LogMessage:
+                        var lm = Marshal.PtrToStructure<MpvEventLogMessage>(ev.data);
+                        LogMessage?.Invoke(Marshal.PtrToStringUTF8(lm.prefix) ?? "", Marshal.PtrToStringUTF8(lm.level) ?? "", (Marshal.PtrToStringUTF8(lm.text) ?? "").TrimEnd());
                         break;
                     case EventId.EndFile:
                         var ef = Marshal.PtrToStructure<MpvEventEndFile>(ev.data);

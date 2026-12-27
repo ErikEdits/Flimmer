@@ -144,6 +144,7 @@ public sealed class PlayerView : Grid
         m.SetOption("wid", _host.Handle.ToInt64().ToString(CultureInfo.InvariantCulture));
         m.SetOption("vo", "gpu-next");
         m.SetOption("hwdec", AppState.Device.HardwareDecoding ? "auto-safe" : "no");
+        m.SetOption("deinterlace", "auto"); // TV recordings / live TV: no comb stripes, progressive video stays untouched
         m.SetOption("keep-open", "always");      // stop at the end, Flimmer decides what comes next
         m.SetOption("prefetch-playlist", "yes"); // next episode starts loading once this one is fully buffered
         m.SetOption("idle", "yes");
@@ -182,7 +183,9 @@ public sealed class PlayerView : Grid
         m.SetOption("screenshot-template", "%F_%P");
         m.SetOption("speed", p.DefaultSpeed.ToString(CultureInfo.InvariantCulture));
         if (Environment.GetEnvironmentVariable("FLIMMER_SILENT") == "1") m.SetOption("ao", "null"); // tests: no sound
+        m.LogMessage += OnMpvLog;
         m.Initialize();
+        m.RequestLogMessages("warn");
 
         m.ObserveDouble("time-pos");
         m.ObserveDouble("duration");
@@ -211,6 +214,47 @@ public sealed class PlayerView : Grid
             case "mute": _muted = v as bool? ?? false; Dispatcher.BeginInvoke(UpdateVolumeUi); break;
             case "eof-reached": if (v is true) { _eof = true; Dispatcher.BeginInvoke(OnEnded); } break;
         }
+    }
+
+    // ------------------------------------------------------------ mpv messages (diagnostics + decoder fallback)
+
+    private readonly Dictionary<string, DateTime> _mpvLogSeen = new();
+    private readonly Queue<DateTime> _decodeErrors = new();
+    private int _mpvLogCount;
+    private bool _hwFallbackDone;
+
+    /// <summary>mpv event thread: writes mpv's warnings into the Flimmer log (deduplicated) and counts decoder errors.</summary>
+    private void OnMpvLog(string prefix, string level, string text)
+    {
+        if (text.Length == 0) return;
+        var now = DateTime.UtcNow;
+        var decodeError = level is "error" or "fatal" && (prefix.StartsWith("ffmpeg/video") || prefix == "vd")
+                          || text.Contains("Error while decoding", StringComparison.OrdinalIgnoreCase)
+                          || text.Contains("hardware decoding failed", StringComparison.OrdinalIgnoreCase);
+        lock (_mpvLogSeen)
+        {
+            var key = prefix + "|" + (text.Length > 80 ? text[..80] : text);
+            if ((!_mpvLogSeen.TryGetValue(key, out var last) || (now - last).TotalSeconds >= 30) && _mpvLogCount < 300)
+            {
+                _mpvLogSeen[key] = now;
+                _mpvLogCount++;
+                Log.Warn($"mpv [{prefix}] {level}: {text}");
+            }
+            if (!decodeError) return;
+            _decodeErrors.Enqueue(now);
+            while (_decodeErrors.Count > 0 && (now - _decodeErrors.Peek()).TotalSeconds > 20) _decodeErrors.Dequeue();
+            if (_decodeErrors.Count < 3 || _hwFallbackDone) return;
+            _hwFallbackDone = true;
+        }
+        // several broken frames in a short time while the graphics card decodes: let the CPU decode this video instead
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_mpv == null || _closing) return;
+            var hw = _mpv.Get("hwdec-current") ?? "no";
+            if (hw is "" or "no") { Log.Warn("decoder errors with software decoding (damaged data in the file or stream)"); return; }
+            Log.Warn($"decoder errors with hardware decoding ({hw}): switching to software decoding");
+            _mpv.Set("hwdec", "no");
+        });
     }
 
     private void OnMpvEvent(Mpv.EventId id, int reason)
@@ -457,7 +501,8 @@ public sealed class PlayerView : Grid
         {
             _lastBufferLog = now;
             Log.Info($"buffer: pos {_pos:0} s, cache-time {_cacheTime:0} s, cache {_cacheDur:0} s, " +
-                     $"speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, method {(_entry.Url.Contains("master.m3u8") || _entry.Url.Contains("/stream.") ? "transcode" : "direct")}");
+                     $"speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, paused {_paused}, method {(_entry.Url.Contains("master.m3u8") || _entry.Url.Contains("/stream.") ? "transcode" : "direct")}, " +
+                     $"hw {_mpv.Get("hwdec-current") ?? "-"}, dropped {_mpv.Get("frame-drop-count") ?? "-"}/{_mpv.Get("decoder-frame-drop-count") ?? "-"}, late {_mpv.Get("vo-delayed-frame-count") ?? "-"}");
         }
 
         // seek bar
@@ -984,6 +1029,23 @@ public sealed class PlayerView : Grid
         ShowOsd(Loc.T("Player.ScreenshotSaved"));
     }
 
+    /// <summary>F9 while a picture glitch is visible: writes the moment, all playback counters and the decoded frame into the logs folder.
+    /// A clean frame file while the screen showed blocks means the error is in the display path, a broken one means in the data or the decoder.</summary>
+    private void ReportGlitch()
+    {
+        if (_mpv == null || _entry == null) return;
+        string G(string n) => _mpv.Get(n) ?? "-";
+        var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var frame = Path.Combine(Paths.Logs, $"glitch-{stamp}.png");
+        Log.Warn($"GLITCH reported (F9): {Current.SeriesName} {Current.EpisodeLabel} {Current.Name} at {_pos.ToString("0.000", CultureInfo.InvariantCulture)} s; " +
+                 $"method {(_entry.IsLocal ? "local" : _entry.IsTranscode ? "transcode" : "direct")}, hw {G("hwdec-current")}, codec {G("video-codec")} {G("width")}x{G("height")} {G("video-params/pixelformat")}, " +
+                 $"cache {_cacheDur:0} s, speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, dropped {G("frame-drop-count")}/{G("decoder-frame-drop-count")}, " +
+                 $"late {G("vo-delayed-frame-count")}, avsync {G("avsync")}, display {G("display-fps")} Hz, fullscreen {_fullscreen}, frame {Path.GetFileName(frame)}");
+        try { _mpv.Command("screenshot-to-file", frame, "video"); }
+        catch (Exception ex) { Log.Warn("glitch frame: " + ex.Message); }
+        ShowOsd(Loc.T("Player.GlitchNoted"));
+    }
+
     // ------------------------------------------------------------ keyboard
 
     public static readonly Dictionary<string, Key> DefaultKeys = new()
@@ -1018,6 +1080,7 @@ public sealed class PlayerView : Grid
         if (key == Key.MediaPreviousTrack) action = "Previous";
         if (key == Key.BrowserBack) { Close(); e.Handled = true; return; }
         if (key == Key.F11) action = "Fullscreen";
+        if (key == Key.F9) { ReportGlitch(); e.Handled = true; return; }
         if (action == "SkipIntro" && _ui.SkipButton.Visibility != Visibility.Visible && _ui.NextCard.Visibility != Visibility.Visible) action = null;
         if (action == null) return;
         e.Handled = true;
@@ -1122,6 +1185,20 @@ public sealed class PlayerView : Grid
     }
 
     internal void ScriptShowControls() => OnUserActivity();
+    internal double ScriptPos() => _mpv?.GetDouble("time-pos") ?? -1;
+
+    /// <summary>Test hook: hides or shows the controls window above the video (to measure its effect on smoothness).</summary>
+    internal void ScriptOverlay(bool on) { if (on) _ui.Show(); else _ui.Hide(); }
+
+    /// <summary>Test hook: frame timing counters of mpv into the log.</summary>
+    internal void ScriptStats()
+    {
+        if (_mpv == null) return;
+        string G(string n) => _mpv.Get(n) ?? "-";
+        Log.Info($"stats: hw {G("hwdec-current")}, vo {G("current-vo")}, gpu {G("gpu-api")}, codec {G("video-codec")}, {G("width")}x{G("height")}, " +
+                 $"fps {G("container-fps")}/{G("estimated-vf-fps")}, display {G("display-fps")} Hz, dropped {G("frame-drop-count")}/{G("decoder-frame-drop-count")}, " +
+                 $"late {G("vo-delayed-frame-count")}, mistimed {G("mistimed-frame-count")}, avsync {G("avsync")}, sync {G("video-sync")}, deint {G("deinterlace-active")}");
+    }
 
     // ------------------------------------------------------------ show / hide controls, OSD
 
