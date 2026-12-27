@@ -1099,6 +1099,30 @@ public sealed class PlayerView : Grid
         Dispatcher.BeginInvoke(DrawSegmentMarks, DispatcherPriority.Background);
     }
 
+    // ------------------------------------------------------------ recording hooks (UiScript, test profiles only)
+
+    /// <summary>The current video frame (with subtitles) as PNG.</summary>
+    internal bool CaptureFrame(string path)
+    {
+        if (_mpv == null) return false;
+        try { _mpv.Command("screenshot-to-file", path, "subtitles"); }
+        catch (Exception ex) { Log.Warn("capture frame: " + ex.Message); return false; }
+        return File.Exists(path);
+    }
+
+    /// <summary>Where the video sits inside the given element.</summary>
+    internal Rect VideoRect(FrameworkElement root) =>
+        _host.TransformToAncestor(root).TransformBounds(new Rect(0, 0, _host.ActualWidth, _host.ActualHeight));
+
+    /// <summary>Writes the next seconds from the buffer into a file (a real clip of what plays, without re-downloading).</summary>
+    internal void DumpClip(double seconds, string path)
+    {
+        var ci = CultureInfo.InvariantCulture;
+        _mpv?.Command("dump-cache", _pos.ToString("0.###", ci), (_pos + seconds).ToString("0.###", ci), path);
+    }
+
+    internal void ScriptShowControls() => OnUserActivity();
+
     // ------------------------------------------------------------ show / hide controls, OSD
 
     public void OnUserActivity()

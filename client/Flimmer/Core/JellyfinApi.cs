@@ -114,8 +114,25 @@ public sealed class JellyfinApi : IDisposable
         using var res = await SendAsync(Req(HttpMethod.Delete, path), ct);
     }
 
+    /// <summary>
+    /// FLIMMER_READONLY=1 (only with FLIMMER_HOME, e.g. a copy of a real profile for recording a video):
+    /// nothing on the server changes. Only reading and starting a stream are sent; every other POST/DELETE
+    /// (progress, watched, favourites, settings, offline sync, ...) is answered locally with "204".
+    /// </summary>
+    public static bool ReadOnly => Environment.GetEnvironmentVariable("FLIMMER_HOME") != null
+        && Environment.GetEnvironmentVariable("FLIMMER_READONLY") == "1";
+
+    private static bool AllowedWhenReadOnly(HttpRequestMessage msg) =>
+        msg.Method == HttpMethod.Get || msg.Method == HttpMethod.Head
+        || msg.RequestUri?.AbsolutePath.EndsWith("/PlaybackInfo", StringComparison.OrdinalIgnoreCase) == true;
+
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage msg, CancellationToken ct)
     {
+        if (ReadOnly && !AllowedWhenReadOnly(msg))
+        {
+            Log.Info($"read-only: not sent {msg.Method} {msg.RequestUri?.AbsolutePath}");
+            return new HttpResponseMessage(HttpStatusCode.NoContent) { Content = new ByteArrayContent(Array.Empty<byte>()) };
+        }
         HttpResponseMessage res;
         try
         {

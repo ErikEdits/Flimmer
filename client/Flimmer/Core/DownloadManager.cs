@@ -132,6 +132,7 @@ public static class DownloadManager
 
     public static void Remove(string itemId)
     {
+        if (JellyfinApi.ReadOnly) return;
         Cancel(itemId);
         var e = OfflineStore.Get(itemId);
         if (e == null) return;
@@ -175,7 +176,7 @@ public static class DownloadManager
 
     public static void Pump()
     {
-        if (Paused || !AppState.IsOnline || AppState.Api == null) return;
+        if (Paused || !AppState.IsOnline || AppState.Api == null || JellyfinApi.ReadOnly) return;
         if (AppState.Device.SkipMeteredConnections && Net.IsMetered()) return;
         lock (Gate)
         {
@@ -320,6 +321,7 @@ public static class DownloadManager
     /// <summary>Keeps the next N unwatched episodes of series with downloads on disk.</summary>
     public static async Task AutoDownloadNextAsync()
     {
+        if (JellyfinApi.ReadOnly) return;
         var n = AppState.Prefs.AutoDownloadNext;
         var api = AppState.Api;
         if (n <= 0 || api == null || !AppState.IsOnline) return;

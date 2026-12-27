@@ -183,6 +183,10 @@ public partial class MainWindow : Window
             switch (page.Split(':')[0])
             {
                 case "search": Nav.Go(new SearchPage()); break;
+                case "library": // library:Name – opens a library (Filme, Serien, ...)
+                    if (AppState.Api != null && Find(await AppState.Api.GetViewsAsync()) is { } lib) Nav.Open(lib);
+                    break;
+                case "home": Nav.Go(new HomePage()); break;
                 case "downloads": Nav.Go(new DownloadsPage()); break;
                 case "settings": Nav.Go(new SettingsPage()); break;
                 case "calendar": Nav.Go(new CalendarPage()); break;

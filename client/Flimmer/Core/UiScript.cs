@@ -65,6 +65,39 @@ public static class UiScript
                         if (Flimmer.Views.TrailerView.Current is { } ts) Log.Info("trailer state: " + await ts.StateAsync());
                         else Log.Info("trailer state: none");
                         break;
+                    case "scrollto": // scrollto:<px> – scrolls the current page
+                        if (MainScroll() is { } sv0) { sv0.ScrollToVerticalOffset(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); sv0.UpdateLayout(); }
+                        break;
+                    case "scrollsnap": // scrollsnap:<to px>:<frames>:<prefix> – smooth scroll with one snapshot per frame (eased)
+                    {
+                        var a = arg.Split(':', 3);
+                        if (MainScroll() is not { } sv) break;
+                        var from = sv.VerticalOffset;
+                        var to = Math.Min(double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), sv.ScrollableHeight);
+                        var n = int.Parse(a[1]);
+                        for (var k = 0; k < n; k++)
+                        {
+                            var t = n == 1 ? 1 : k / (double)(n - 1);
+                            var e = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+                            sv.ScrollToVerticalOffset(from + (to - from) * e);
+                            sv.UpdateLayout();
+                            await Task.Delay(40);
+                            Snap(w, Path.Combine(dir, $"{a[2]}{k:000}.png"));
+                        }
+                        break;
+                    }
+                    case "seek": // seek:<seconds>
+                        Flimmer.Player.PlayerLauncher.Current?.RemotePlaystate("Seek", (long)(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture) * TimeSpan.TicksPerSecond));
+                        break;
+                    case "pause": Flimmer.Player.PlayerLauncher.Current?.RemotePlaystate("PlayPause", null); break;
+                    case "controls": Flimmer.Player.PlayerLauncher.Current?.ScriptShowControls(); break;
+                    case "clip": // clip:<seconds>:<file.mkv> – the next seconds of the playing video from the buffer
+                    {
+                        var parts = arg.Split(':', 2);
+                        Flimmer.Player.PlayerLauncher.Current?.DumpClip(double.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), Path.Combine(dir, parts[1]));
+                        break;
+                    }
+                    case "snapctl": SnapOwned(w, Path.Combine(dir, arg)); break;
                     case "exit": App.Quit(); return;
                 }
                 Log.Info($"script: {line}");
@@ -72,6 +105,22 @@ public static class UiScript
             catch (Exception ex) { Log.Warn($"script '{line}': {ex.Message}"); }
             await Task.Delay(150);
         }
+    }
+
+    /// <summary>The biggest scrolling area of the current page.</summary>
+    private static System.Windows.Controls.ScrollViewer? MainScroll()
+    {
+        if (Nav.Frame?.Content is not DependencyObject page) return null;
+        System.Windows.Controls.ScrollViewer? best = null;
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(page);
+        while (queue.Count > 0)
+        {
+            var d = queue.Dequeue();
+            if (d is System.Windows.Controls.ScrollViewer sv && sv.ScrollableHeight > (best?.ScrollableHeight ?? 0)) best = sv;
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) queue.Enqueue(VisualTreeHelper.GetChild(d, i));
+        }
+        return best;
     }
 
     private static void SendKey(Window w, Key key)
@@ -85,17 +134,77 @@ public static class UiScript
         target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
     }
 
+    /// <summary>FLIMMER_SNAP_SCALE (e.g. 1.7) renders snapshots larger than the screen: sharp text for video recordings.</summary>
+    private static RenderTargetBitmap NewBitmap(FrameworkElement root, DpiScale dpi)
+    {
+        var extra = double.TryParse(Environment.GetEnvironmentVariable("FLIMMER_SNAP_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f) && f > 0 ? f / dpi.DpiScaleX : 1;
+        return new RenderTargetBitmap((int)Math.Round(root.ActualWidth * dpi.DpiScaleX * extra), (int)Math.Round(root.ActualHeight * dpi.DpiScaleY * extra),
+            dpi.PixelsPerInchX * extra, dpi.PixelsPerInchY * extra, PixelFormats.Pbgra32);
+    }
+
+    /// <summary>Only the windows over the main window (player controls), on a transparent background.</summary>
+    public static void SnapOwned(Window w, string path)
+    {
+        if (w.Content is not FrameworkElement root) return;
+        var dpi = VisualTreeHelper.GetDpi(w);
+        var bmp = NewBitmap(root, dpi);
+        foreach (Window o in w.OwnedWindows)
+        {
+            if (!o.IsVisible || o.Content is not FrameworkElement oroot || oroot.ActualWidth < 1) continue;
+            var off = oroot.PointToScreen(new Point(0, 0)) - root.PointToScreen(new Point(0, 0));
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen())
+                dc.DrawRectangle(new VisualBrush(oroot), null, new Rect(off.X / dpi.DpiScaleX, off.Y / dpi.DpiScaleY, oroot.ActualWidth, oroot.ActualHeight));
+            bmp.Render(v);
+        }
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
     public static void Snap(Window w, string path)
     {
         if (w.Content is not FrameworkElement root) return;
         root.UpdateLayout();
         var dpi = VisualTreeHelper.GetDpi(w);
-        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var bmp = NewBitmap(root, dpi);
         var bg = new DrawingVisual();
         using (var dc = bg.RenderOpen())
             dc.DrawRectangle(w.Background ?? Brushes.Black, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
         bmp.Render(bg);
         bmp.Render(root);
+        // the video itself is drawn by mpv in its own native window: its current frame is put in
+        if (Flimmer.Player.PlayerLauncher.Current is { } pv && pv.IsLoaded)
+        {
+            var frame = Path.Combine(Path.GetTempPath(), $"flimmer-frame-{Environment.ProcessId}.png");
+            try
+            {
+                if (File.Exists(frame)) File.Delete(frame);
+                if (pv.CaptureFrame(frame))
+                {
+                    var img = new BitmapImage();
+                    img.BeginInit();
+                    img.CacheOption = BitmapCacheOption.OnLoad;
+                    img.UriSource = new Uri(frame);
+                    img.EndInit();
+                    var r = pv.VideoRect(root);
+                    // keep the aspect ratio inside the video area (black bars like mpv)
+                    var scale = Math.Min(r.Width / img.PixelWidth, r.Height / img.PixelHeight);
+                    var fw = img.PixelWidth * scale; var fh = img.PixelHeight * scale;
+                    var v = new DrawingVisual();
+                    using (var dc = v.RenderOpen())
+                    {
+                        dc.DrawRectangle(Brushes.Black, null, r);
+                        dc.DrawImage(img, new Rect(r.X + (r.Width - fw) / 2, r.Y + (r.Height - fh) / 2, fw, fh));
+                    }
+                    bmp.Render(v);
+                }
+            }
+            catch (Exception ex) { Log.Warn("snap video frame: " + ex.Message); }
+            finally { try { File.Delete(frame); } catch { } }
+        }
         // windows on top of the main window (player controls sit in their own window over the video)
         foreach (Window o in w.OwnedWindows)
         {
