@@ -104,6 +104,12 @@ public static class UiScript
                         break;
                     }
                     case "snapctl": SnapOwned(w, Path.Combine(dir, arg)); break;
+                    case "pageinfo": // logs the shown page (home: its rows) and whether the offline banner shows
+                        var content = Nav.Frame?.Content;
+                        var banner = (w as MainWindow)?.OfflineBanner.Visibility == Visibility.Visible;
+                        Log.Info($"pageinfo: online {AppState.IsOnline}, banner {banner}, visible {w.IsVisible}, "
+                            + (content is Views.HomePage hp ? "home: " + hp.ScriptDescribe() : content?.GetType().Name ?? "none"));
+                        break;
                     case "exit": App.Quit(); return;
                 }
                 Log.Info($"script: {line}");

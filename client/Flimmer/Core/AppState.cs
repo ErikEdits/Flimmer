@@ -234,7 +234,7 @@ public static class AppState
         {
             while (!ct.IsCancellationRequested)
             {
-                try { await Task.Delay(_online ? 30_000 : 10_000, ct); } catch { break; }
+                try { await Task.Delay(_online ? 30_000 : _serverStarting ? 3_000 : 10_000, ct); } catch { break; }
                 await CheckNowAsync();
             }
         }, ct);
@@ -272,6 +272,9 @@ public static class AppState
                     ok = true;
                 }
             }
+            // /System/Ping already answers while Jellyfin is still starting; the real api then returns 503 for a few
+            // seconds. Only count as reachable once a request for the user works (else pages load with errors).
+            if (ok && !_online) ok = await ReadyAsync();
             if (ok != _online)
             {
                 _online = ok;
@@ -283,6 +286,35 @@ public static class AppState
         finally
         {
             CheckGate.Release();
+        }
+    }
+
+    /// <summary>True while the server answers but is still starting (503): it is checked again sooner.</summary>
+    private static bool _serverStarting;
+
+    private static async Task<bool> ReadyAsync()
+    {
+        try
+        {
+            await Api!.GetMeAsync();
+            _serverStarting = false;
+            return true;
+        }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+            if (!_serverStarting) Log.Info("Server answers but is still starting – waiting");
+            _serverStarting = true;
+            return false;
+        }
+        catch (ApiException ex) when (ex.Status != null)
+        {
+            _serverStarting = false;
+            return true; // answers properly (e.g. 401: the login page handles it)
+        }
+        catch
+        {
+            _serverStarting = false;
+            return false;
         }
     }
 

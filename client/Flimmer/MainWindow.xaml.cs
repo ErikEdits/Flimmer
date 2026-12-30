@@ -158,6 +158,7 @@ public partial class MainWindow : Window
             UserImage.Source = TopUserImage.Source = await ImageCache.GetAsync(AppState.Api.UserImageUrl(AppState.User.Id, AppState.User.ImageTag), 80);
         NavAdmin.Visibility = AppState.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         while (ContentFrame.CanGoBack) ContentFrame.RemoveBackEntry();
+        _pagesOnline = null; // the home page below is built fresh
         OnOnlineChanged(AppState.IsOnline);
         DownloadManager.Start();
         NavHome.IsChecked = true;
@@ -271,8 +272,20 @@ public partial class MainWindow : Window
         catch (Exception ex) { Log.Warn("debug page: " + ex.Message); }
     }
 
+    /// <summary>Online state the shown pages were built for (null = no session yet).</summary>
+    private bool? _pagesOnline;
+
     private async void OnOnlineChanged(bool online)
     {
+        // Back online (e.g. Windows start: the window loads hidden before the network/VPN is up):
+        // the page was built offline ("Du bist offline …"), so it is loaded again.
+        var cameOnline = online && _pagesOnline == false && AppState.User != null;
+        _pagesOnline = online;
+        if (cameOnline)
+        {
+            Log.Info("back online: reloading the page");
+            ContentFrame.Refresh();
+        }
         OnlineDot.Fill = TopOnlineDot.Fill = (System.Windows.Media.Brush)FindResource(online ? "Success" : "Warning");
         OnlineText.Text = AppState.Device.ForceOffline ? Loc.T("Offline.Forced") : online ? Loc.T("Online") : Loc.T("Offline");
         OfflineBanner.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
@@ -608,11 +621,9 @@ public partial class MainWindow : Window
         Focus();
     }
 
-    protected override void OnStateChanged(EventArgs e)
-    {
-        base.OnStateChanged(e);
-        if (WindowState == WindowState.Minimized && AppState.Device.MinimizeToTray) Hide();
-    }
+    // Minimizing keeps the window in the taskbar (the player keeps playing). Only closing (X) sends it to the tray
+    // when "Beim Schließen im Tray weiterlaufen" is on – before, minimizing hid it too and it could only be found
+    // again via the tray icon.
 
     protected override void OnClosing(CancelEventArgs e)
     {

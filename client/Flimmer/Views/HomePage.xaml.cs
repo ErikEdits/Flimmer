@@ -13,12 +13,41 @@ public partial class HomePage : Page
     {
         InitializeComponent();
         Loaded += async (_, _) => await LoadAsync();
+        Unloaded += (_, _) => _retry?.Stop();
     }
+
+    // A server that has only just become reachable (still starting: 503, VPN just connected) often fails the
+    // first requests: the page then tries again by itself instead of keeping the error.
+    private System.Windows.Threading.DispatcherTimer? _retry;
+    private int _retries;
+
+    private void RetryLater()
+    {
+        if (!AppState.IsOnline || _retries >= 12) return;
+        _retries++;
+        if (_retry == null)
+        {
+            _retry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _retry.Tick += async (_, _) =>
+            {
+                _retry.Stop();
+                if (!IsLoaded) return;
+                Log.Info($"home: loading again (try {_retries + 1})");
+                await LoadAsync();
+            };
+        }
+        _retry.Start();
+    }
+
+    private int _gen; // newest load; an older one that is still running stops when it notices
 
     private async Task LoadAsync()
     {
+        var gen = ++_gen;
+        _retry?.Stop();
         Rows.Children.Clear();
         _heroPool.Clear();
+        EmptyText.Visibility = Visibility.Collapsed; // the page may be loaded again (offline → online)
         if (!AppState.IsOnline || AppState.Api == null)
         {
             LoadOffline();
@@ -28,7 +57,17 @@ public partial class HomePage : Page
         var prefs = AppState.Prefs;
         List<BaseItem> views;
         try { views = await api.GetViewsAsync(); }
-        catch (Exception ex) { EmptyText.Text = ex.Message; EmptyText.Visibility = Visibility.Visible; return; }
+        catch (Exception ex)
+        {
+            if (gen != _gen) return;
+            EmptyText.Text = ex.Message;
+            EmptyText.Visibility = Visibility.Visible;
+            Hero.Visibility = Visibility.Collapsed;
+            RetryLater();
+            return;
+        }
+        if (gen != _gen) return;
+        var failed = 0;
 
         // "My media" (library tiles, like Jellyfin) comes first unless the user moved it
         var saved = prefs.HomeRows.Contains("libraries") ? prefs.HomeRows : new[] { "libraries" }.Concat(prefs.HomeRows).ToList();
@@ -43,18 +82,25 @@ public partial class HomePage : Page
                         AddLibraryTiles(views);
                         break;
                     case "resume":
-                        AddRow(Loc.T("Home.Resume"), Items.Decorate(await api.GetResumeAsync()), wide: true);
+                        var resume = Items.Decorate(await api.GetResumeAsync());
+                        if (gen != _gen) return;
+                        AddRow(Loc.T("Home.Resume"), resume, wide: true);
                         break;
                     case "nextup":
-                        AddRow(Loc.T("Home.NextUp"), Items.Decorate(await api.GetNextUpAsync()), wide: true);
+                        var nextUp = Items.Decorate(await api.GetNextUpAsync());
+                        if (gen != _gen) return;
+                        AddRow(Loc.T("Home.NextUp"), nextUp, wide: true);
                         break;
                     case "favorites":
-                        AddRow(Loc.T("Home.Favorites"), Items.Decorate(await api.GetFavoritesAsync()), wide: false);
+                        var favs = Items.Decorate(await api.GetFavoritesAsync());
+                        if (gen != _gen) return;
+                        AddRow(Loc.T("Home.Favorites"), favs, wide: false);
                         break;
                     case "latest":
                         foreach (var v in views.Where(v => v.CollectionType is "movies" or "tvshows" or "music" or "homevideos" or "musicvideos" or null))
                         {
                             var latest = Items.Decorate(await api.GetLatestAsync(v.Id));
+                            if (gen != _gen) return;
                             AddRow(string.Format(Loc.T("Home.Latest"), v.Name), latest, wide: false, more: v);
                             if (v.CollectionType is "movies" or "tvshows") _heroPool.AddRange(latest.Where(i => i.BackdropUrl != null));
                         }
@@ -63,6 +109,8 @@ public partial class HomePage : Page
             }
             catch (Exception ex)
             {
+                if (gen != _gen) return;
+                failed++;
                 Log.Warn($"home row {row}: {ex.Message}");
             }
         }
@@ -71,8 +119,15 @@ public partial class HomePage : Page
             EmptyText.Text = Loc.T("Home.Empty");
             EmptyText.Visibility = Visibility.Visible;
         }
+        if (failed > 0) RetryLater();
+        else _retries = 0;
         ShowHero();
     }
+
+    /// <summary>Test hook (UiScript pageinfo): the row titles and the empty text.</summary>
+    internal string ScriptDescribe() =>
+        string.Join(" | ", Rows.Children.OfType<DockPanel>().Select(d => d.Children.OfType<TextBlock>().FirstOrDefault()?.Text))
+        + (EmptyText.Visibility == Visibility.Visible ? " / empty: " + EmptyText.Text : "");
 
     private void LoadOffline()
     {

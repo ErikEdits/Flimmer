@@ -146,7 +146,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.3)
+## Was der Client kann (Stand 0.3.4)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -209,13 +209,14 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - beim ersten Mal fragt Windows, ob Flimmer im Netzwerk erreichbar sein darf: „Private Netzwerke“ erlauben, sonst kommt das Gerät nicht an das Video
 - **Offline und Sync:**
   - Fortschritt, „gesehen“, Favoriten und Bewertungen werden lokal gemerkt und beim Wiederverbinden zum Server übertragen
+  - ist der Server wieder erreichbar (z. B. kurz nach dem Hochfahren, wenn das VPN noch verbindet), lädt die Seite von selbst neu
   - Konflikt: nachfragen oder „weiterer Fortschritt gewinnt“
   - Sync-Protokoll
 - **Sonstiges:**
   - Kalender, Statistik, Server-Verwaltung (für Admins)
   - Discord-Status, auch beim Schauen im Browser oder auf anderen Geräten (Flimmer im Tray)
   - Benachrichtigungen bei neuen Folgen, Start mit Windows im Hintergrund
-  - Tray-Symbol, Controller-Steuerung, TV-Modus (F11)
+  - Tray-Symbol (Schließen mit X lässt Flimmer im Tray weiterlaufen, Minimieren bleibt in der Taskleiste), Controller-Steuerung, TV-Modus (F11)
   - Deutsch/Englisch
 
 ## Datenschutz
