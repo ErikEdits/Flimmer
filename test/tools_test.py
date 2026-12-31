@@ -159,7 +159,7 @@ def main():
     tools = jf.req("GET", "/FlimmerTools/Tools", token=admin)
     by = {t["id"]: t for t in tools["tools"]}
     check("tools folder is the default", tools["folder"].lower() == TOOLS_DIR.lower(), tools["folder"])
-    check("tools found", {"hallo.bat", "frage.py", "menue.ps1", "webui.py"} <= set(by), sorted(by))
+    check("tools found", {"hallo.bat", "frage.py", "menue.ps1", "webui.py", "ffmpeg-check.py"} <= set(by), sorted(by))
     check("notes and hidden files ignored", "notiz.txt" not in by and ".versteckt.py" not in by)
     check("kinds", by["hallo.bat"]["kind"] == "Batch-Datei" and by["frage.py"]["kind"] == "Python-Skript" and by["menue.ps1"]["kind"] == "PowerShell-Skript",
           [(k, v["kind"]) for k, v in by.items()])
@@ -236,6 +236,25 @@ def main():
     text, run = wait_end(admin, run["id"], timeout=20)
     check("stop: run stopped", run["state"] == "stopped", run["state"])
     check("stop: web interface gone", http_get(base + "/")[0] == 404)
+
+    # 5) Jellyfin's own ffmpeg is handed to the programs
+    info = jf.req("GET", "/FlimmerTools/Tools", token=admin)
+    jf_ffmpeg = os.path.join(jf.JF_DIR, "ffmpeg.exe")
+    run = start(admin, "ffmpeg-check.py")
+    text, run = wait_end(admin, run["id"])
+    plain = re.sub(r"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    got = dict(line.split("=", 1) for line in plain.splitlines() if "=" in line and line.split("=", 1)[0].isupper())
+    check("ffmpeg: FLIMMER_FFMPEG is Jellyfin's", got.get("FLIMMER_FFMPEG", "").lower() == jf_ffmpeg.lower(), got.get("FLIMMER_FFMPEG"))
+    check("ffmpeg: FLIMMER_FFPROBE set", got.get("FLIMMER_FFPROBE", "").lower().endswith("ffprobe.exe"), got.get("FLIMMER_FFPROBE"))
+    if info.get("ffmpegSource") == "jellyfin":
+        check("ffmpeg: page shows Jellyfin's", (info.get("ffmpeg") or "").lower() == jf_ffmpeg.lower(), info.get("ffmpeg"))
+        check("ffmpeg: plain 'ffmpeg' finds Jellyfin's", got.get("WHICH", "").lower() == jf_ffmpeg.lower(), got.get("WHICH"))
+    else:
+        check("ffmpeg: page shows the system's", info.get("ffmpegSource") == "system" and info.get("ffmpeg"), info.get("ffmpeg"))
+        check("ffmpeg: system ffmpeg keeps priority", got.get("WHICH", "").lower() == (info.get("ffmpeg") or "").lower(), got.get("WHICH"))
+        check("ffmpeg: Jellyfin's folder at the end of PATH", got.get("PATH_LAST", "").rstrip("\\").lower() == jf.JF_DIR.rstrip("\\").lower(), got.get("PATH_LAST"))
+    check("ffmpeg: it runs", got.get("RUNS", "").startswith("ffmpeg version"), got.get("RUNS"))
+    print("     (ffmpeg source on this server:", info.get("ffmpegSource"), ")")
 
     runs = jf.req("GET", "/FlimmerTools/Runs", token=admin)
     check("runs listed", len(runs) >= 4)

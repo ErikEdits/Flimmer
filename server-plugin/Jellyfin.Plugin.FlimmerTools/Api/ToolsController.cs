@@ -89,6 +89,7 @@ public class ToolsController : ControllerBase
         var targets = (cfg?.Targets ?? Array.Empty<Configuration.TargetFolder>())
             .Select((t, i) => new { index = i, name = t.Name, path = t.Path, exists = !string.IsNullOrWhiteSpace(t.Path) && Directory.Exists(t.Path.Trim()) });
         var tools = _scanner.Scan().Select(t => new { id = t.Id, name = t.Name, kind = t.Kind, problem = t.Problem, size = t.Size, modified = t.Modified });
+        var (ffmpegPath, ffmpegSource) = _runs.FfmpegForTools();
         return Ok(new
         {
             folder,
@@ -96,6 +97,8 @@ public class ToolsController : ControllerBase
             defaultFolder = Path.Combine(Plugin.Instance?.DataPath ?? string.Empty, "flimmer-werkzeuge"),
             system = ToolScanner.IsWindows ? "Windows" : System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX) ? "macOS" : "Linux",
             version = typeof(Plugin).Assembly.GetName().Version?.ToString(),
+            ffmpeg = ffmpegPath,
+            ffmpegSource,
             tools,
             targets
         });

@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.FlimmerTools.Services;
@@ -181,6 +182,7 @@ public sealed class RunManager : IDisposable
     private const int KeepRuns = 40;
     private readonly ToolScanner _scanner;
     private readonly ILibraryManager _library;
+    private readonly IMediaEncoder _encoder;
     private readonly ILogger<RunManager> _logger;
     private readonly List<Run> _runs = new();
     private readonly object _lock = new();
@@ -189,12 +191,102 @@ public sealed class RunManager : IDisposable
     /// <summary>Initializes a new instance of the <see cref="RunManager"/> class.</summary>
     /// <param name="scanner">Tool scanner.</param>
     /// <param name="library">Library manager.</param>
+    /// <param name="encoder">Jellyfin's media encoder (for the path of its own ffmpeg).</param>
     /// <param name="logger">Logger.</param>
-    public RunManager(ToolScanner scanner, ILibraryManager library, ILogger<RunManager> logger)
+    public RunManager(ToolScanner scanner, ILibraryManager library, IMediaEncoder encoder, ILogger<RunManager> logger)
     {
         _scanner = scanner;
         _library = library;
+        _encoder = encoder;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Finds the ffmpeg and ffprobe Jellyfin itself uses (its own setting, wherever it lies: other disk, custom path),
+    /// with the usual jellyfin-ffmpeg place as a fallback.
+    /// </summary>
+    /// <returns>Full paths or null.</returns>
+    public (string? Ffmpeg, string? Ffprobe) JellyfinFfmpeg()
+    {
+        string? enc = null, probe = null;
+        try
+        {
+            enc = _encoder.EncoderPath;
+            probe = _encoder.ProbePath;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Werkzeuge: could not read Jellyfin's ffmpeg path");
+        }
+
+        var exeName = ToolScanner.IsWindows ? ".exe" : string.Empty;
+        var ffmpeg = FirstFile(enc, ToolScanner.IsWindows ? null : "/usr/lib/jellyfin-ffmpeg/ffmpeg");
+        var ffprobe = FirstFile(probe, ffmpeg == null ? null : Path.Combine(Path.GetDirectoryName(ffmpeg) ?? string.Empty, "ffprobe" + exeName));
+        return (ffmpeg, ffprobe);
+    }
+
+    /// <summary>The ffmpeg a started program finds under the name "ffmpeg": an own one in the PATH wins, else Jellyfin's.</summary>
+    /// <returns>Path and where it comes from ("system" or "jellyfin"), or nulls.</returns>
+    public (string? Path, string? Source) FfmpegForTools()
+    {
+        var own = ToolScanner.FindProgram(new[] { "ffmpeg" });
+        if (own != null)
+        {
+            return (own, "system");
+        }
+
+        var (ffmpeg, _) = JellyfinFfmpeg();
+        return ffmpeg != null && IsNamedFfmpeg(ffmpeg) ? (ffmpeg, "jellyfin") : (null, null);
+    }
+
+    private static string? FirstFile(params string?[] paths)
+    {
+        foreach (var p in paths)
+        {
+            if (!string.IsNullOrWhiteSpace(p) && File.Exists(p))
+            {
+                return p;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsNamedFfmpeg(string path)
+        => string.Equals(Path.GetFileNameWithoutExtension(path), "ffmpeg", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gives a program Jellyfin's ffmpeg: FLIMMER_FFMPEG / FLIMMER_FFPROBE always, and its folder at the END of PATH,
+    /// so programs that call plain "ffmpeg" (yt-dlp, …) find it. An ffmpeg installed on the system keeps priority.
+    /// </summary>
+    private void AddFfmpeg(Dictionary<string, string> env)
+    {
+        var (ffmpeg, ffprobe) = JellyfinFfmpeg();
+        if (ffmpeg == null)
+        {
+            return;
+        }
+
+        env["FLIMMER_FFMPEG"] = ffmpeg;
+        if (ffprobe != null)
+        {
+            env["FLIMMER_FFPROBE"] = ffprobe;
+        }
+
+        var dir = Path.GetDirectoryName(ffmpeg);
+        if (string.IsNullOrEmpty(dir) || !IsNamedFfmpeg(ffmpeg))
+        {
+            return;
+        }
+
+        var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        var cmp = ToolScanner.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var known = path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Any(p => string.Equals(p.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), cmp));
+        if (!known)
+        {
+            env["PATH"] = path.Length == 0 ? dir : path + Path.PathSeparator + dir;
+        }
     }
 
     /// <summary>Gets all runs, newest first.</summary>
@@ -271,6 +363,8 @@ public sealed class RunManager : IDisposable
         {
             env["LANG"] = "C.UTF-8";
         }
+
+        AddFfmpeg(env);
 
         var run = new Run
         {

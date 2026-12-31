@@ -69,6 +69,7 @@
                             </div>
                             <div id="fwToolList" class="fwToolList"></div>
                             <div id="fwFolder" class="fwMuted" style="margin-top:.7em"></div>
+                            <div id="fwFfmpeg" class="fwMuted" style="margin-top:.4em"></div>
                         </div>
                         <div class="fwPanel">
                             <h3 id="fwToolTitle" style="margin-top:0">Werkzeug wählen</h3>
@@ -352,6 +353,9 @@
                             notice.hidden = true;
                         }
                         $('#fwFolder').textContent = 'Werkzeug-Ordner auf dem Server (' + r.system + '): ' + r.folder + (r.folderExists ? '' : ' – fehlt!');
+                        $('#fwFfmpeg').textContent = r.ffmpeg
+                            ? 'ffmpeg für die Programme: ' + r.ffmpeg + (r.ffmpegSource === 'jellyfin' ? ' (von Jellyfin)' : '')
+                            : 'Kein ffmpeg gefunden – Programme wie yt-dlp brauchen es zum Zusammenfügen.';
                         $('#fwToolsFolderHelp').textContent = 'Hier legst du Programme und Skripte ab (z. B. per FileZilla). Leer lassen = Standardordner ' + r.defaultFolder + '.';
                     });
                 }

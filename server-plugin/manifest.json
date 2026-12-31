@@ -60,6 +60,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/ErikEdits/Flimmer/main/server-plugin/werkzeuge/thumb.png",
         "versions":  [
                          {
+                             "version":  "1.0.1.0",
+                             "changelog":  "Programme finden jetzt Jellyfins eigenes ffmpeg (z. B. yt-dlp zum Zusammenfügen von Bild und Ton), ohne dass ffmpeg extra installiert werden muss. Ein auf dem Server installiertes ffmpeg hat Vorrang. Neu: Umgebungsvariablen FLIMMER_FFMPEG und FLIMMER_FFPROBE, Anzeige des benutzten ffmpeg auf der Seite.",
+                             "targetAbi":  "12.4.0.0",
+                             "sourceUrl":  "https://github.com/ErikEdits/Flimmer/releases/download/werkzeuge-v1.0.1.0/flimmer-werkzeuge_1.0.1.0.zip",
+                             "checksum":  "030e83459e6032cfaa25cb5083c933de",
+                             "timestamp":  "2026-12-31T02:15:43Z"
+                         },
+                         {
                              "version":  "1.0.0.0",
                              "changelog":  "Erste Version: Programme und Skripte aus einem Werkzeug-Ordner im Dashboard starten, mit Konsole im Browser, Zielordnern und durchgereichter Weboberfläche.",
                              "targetAbi":  "12.4.0.0",

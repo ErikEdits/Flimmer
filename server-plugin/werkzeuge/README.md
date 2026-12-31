@@ -77,7 +77,7 @@ Ein Beispiel ist ein Linux-Programm auf einem Windows-Server. Nach dem Hochladen
 ## Starten
 
 - **Zielordner:** Das Programm läuft in diesem Ordner. Was es dort speichert, landet also in diesem Ordner.
-  Den Pfad bekommt es außerdem in der Umgebungsvariable `FLIMMER_ZIEL`.
+  Den Pfad bekommt es außerdem in der Umgebungsvariable `FLIMMER_ZIEL`. Zu ffmpeg siehe unten.
 - **Eingabe:** Sie geht als Argumente an das Programm. Leerzeichen trennen die Argumente, „Anführungszeichen“
   halten zusammen. `{ziel}` wird durch den Pfad des Zielordners ersetzt, z. B.:
   ```
@@ -90,6 +90,19 @@ Ein Beispiel ist ein Linux-Programm auf einem Windows-Server. Nach dem Hochladen
   **Anzeigen**, **Stoppen**, **Nochmal** starten oder **Entfernen**.
 - Läufe laufen weiter, wenn du die Seite schließt. Ein Neustart von Jellyfin beendet sie.
 - **Großansicht** macht die Konsole groß.
+
+## ffmpeg
+
+Viele Programme brauchen ffmpeg, z. B. yt-dlp zum Zusammenfügen von Bild und Ton. Das Plugin gibt jedem Programm
+das ffmpeg mit, das Jellyfin selbst benutzt (ab Version 1.0.1). Du musst also nichts extra installieren.
+Es ist egal, wo dieses ffmpeg liegt, auch auf einer anderen Platte.
+
+- Programme, die einfach `ffmpeg` aufrufen, finden es über den Suchpfad (`PATH`).
+- Ist auf dem Server zusätzlich ein eigenes ffmpeg installiert, hat dieses Vorrang.
+- Der volle Pfad steht außerdem in den Umgebungsvariablen `FLIMMER_FFMPEG` und `FLIMMER_FFPROBE`,
+  z. B. für `yt-dlp --ffmpeg-location "$FLIMMER_FFMPEG"`.
+
+Welches ffmpeg die Programme bekommen, steht auf der Seite **Starten** unter dem Werkzeug-Ordner.
 
 ## Weboberfläche eines Programms
 
