@@ -204,6 +204,15 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "play": if (await FindAsync() is { } p) await Player.PlayerLauncher.PlayAsync(p); break;
+                case "clicks": // clicks:Name|Name|Other – several play clicks right after each other (impatient clicks on a slow line)
+                {
+                    var found = new List<BaseItem>();
+                    foreach (var n in arg.Split('|'))
+                        if (AppState.Api != null && (await AppState.Api.SearchAsync(n)).FirstOrDefault(i => i.Name.Contains(n, StringComparison.OrdinalIgnoreCase)) is { } it) found.Add(it);
+                    Log.Info("debug clicks: " + string.Join(", ", found.Select(f => f.Name)));
+                    await Task.WhenAll(found.Select(f => Player.PlayerLauncher.PlayAsync(f)).ToList());
+                    break;
+                }
                 case "music":
                     if (AppState.Api != null && (await AppState.Api.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == "music") is { } mv) Nav.Go(new MusicLibraryPage(mv));
                     else Nav.Go(new MusicLibraryPage(null));

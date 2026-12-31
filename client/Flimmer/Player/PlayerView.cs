@@ -271,6 +271,7 @@ public sealed class PlayerView : Grid
     {
         if (_mpv == null) return;
         await ReportStopAsync();
+        if (_mpv == null || _closing) return; // closed meanwhile (e.g. a newer start replaced this player)
         _index = index;
         _fileLoaded = false;
         _eof = false;
@@ -305,11 +306,14 @@ public sealed class PlayerView : Grid
         }
         catch (Exception ex)
         {
+            if (_closing) return;
             Log.Error("resolve", ex);
             Dialogs.Error(ex.Message);
             Close();
             return;
         }
+        // the player was closed while the server was asked (slow line): nothing left to start
+        if (_mpv == null || _closing) return;
         _queue[index] = _entry.Item;
 
         // Prebuffer: start paused, let mpv fill its cache, then start after StartDelaySeconds (not for local files)
@@ -501,7 +505,8 @@ public sealed class PlayerView : Grid
         {
             _lastBufferLog = now;
             Log.Info($"buffer: pos {_pos:0} s, cache-time {_cacheTime:0} s, cache {_cacheDur:0} s, " +
-                     $"speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, paused {_paused}, method {(_entry.Url.Contains("master.m3u8") || _entry.Url.Contains("/stream.") ? "transcode" : "direct")}, " +
+                     $"speed {_mpv.GetDouble("cache-speed") / 1024:0} KB/s, waiting {_buffering}, paused {_paused}, method {(_entry.IsTranscode ? "transcode" : "direct")}, " +
+                     $"conns {(StreamBooster.IsWrapped(_entry.Url) ? StreamBooster.ActiveConnections.ToString() : "1")}, " +
                      $"hw {_mpv.Get("hwdec-current") ?? "-"}, dropped {_mpv.Get("frame-drop-count") ?? "-"}/{_mpv.Get("decoder-frame-drop-count") ?? "-"}, late {_mpv.Get("vo-delayed-frame-count") ?? "-"}");
         }
 
@@ -1186,6 +1191,9 @@ public sealed class PlayerView : Grid
 
     internal void ScriptShowControls() => OnUserActivity();
     internal double ScriptPos() => _mpv?.GetDouble("time-pos") ?? -1;
+
+    /// <summary>Test hook: the address mpv plays from.</summary>
+    internal string? ScriptUrl() => _entry?.Url;
 
     /// <summary>Test hook: hides or shows the controls window above the video (to measure its effect on smoothness).</summary>
     internal void ScriptOverlay(bool on) { if (on) _ui.Show(); else _ui.Hide(); }

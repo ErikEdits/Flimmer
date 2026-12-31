@@ -109,6 +109,7 @@ public static partial class SelfTest
         Check("external/embedded subs listed", entry.Source?.MediaStreams.Any(s => s.Type == "Subtitle") == true);
         var dur = (await MpvProbeAsync(entry.Url)).duration;
         Check("mpv plays stream", dur > 5, $"duration {dur:0.0} s");
+        await ParallelStreamAsync(entry);
 
         // progress report like the player does
         await AppState.Api.ReportStartAsync(new { ItemId = ep1.Id, MediaSourceId = entry.MediaSourceId, PlaySessionId = entry.PlaySessionId, PositionTicks = 0L, CanSeek = true, PlayMethod = "DirectPlay" });

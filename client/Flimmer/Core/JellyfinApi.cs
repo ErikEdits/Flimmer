@@ -25,12 +25,14 @@ public sealed class JellyfinApi : IDisposable
     private readonly string _deviceName;
 
     public string BaseUrl { get; private set; }
+    public bool AllowInvalidCert { get; }
     public string? Token { get; set; }
     public string? UserId { get; set; }
 
     public JellyfinApi(string baseUrl, string deviceId, bool allowInvalidCert = false)
     {
         BaseUrl = Normalize(baseUrl);
+        AllowInvalidCert = allowInvalidCert;
         _deviceId = deviceId;
         _deviceName = Environment.MachineName;
         var handler = new SocketsHttpHandler

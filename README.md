@@ -5,6 +5,10 @@ Es gibt keinen eigenen Server: Du meldest dich mit deinem Jellyfin-Konto an, per
 Zusätzlich gibt es das Server-Plugin **Flimmer Companion**. Es liefert Trailer aus offiziellen Quellen,
 den Kalender (TMDb), Statistiken, Discord-Bilder und den Abgleich von Einstellungen und Offline-Wiedergaben.
 
+Anleitungen, Einstellungen, Tasten und Hilfe bei Problemen stehen im **[Wiki](https://github.com/ErikEdits/Flimmer/wiki)**.
+
+Flimmer ist kostenlos. Wenn du die Entwicklung unterstützen möchtest, freue ich mich über eine Spende: **[paypal.me/ErikMuks](https://paypal.me/ErikMuks)**
+
 ## Installation – Schritt für Schritt
 
 ### Schritt 1: Plugin auf dem Jellyfin-Server installieren
@@ -146,7 +150,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.4)
+## Was der Client kann (Stand 0.3.5)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -164,6 +168,7 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
 - **Player (libmpv, direkt im Hauptfenster):**
   - Vorpuffern: startet erst, wenn die eingestellten Sekunden Video geladen sind (auch nach einem Stocken); beim Pausieren lädt der Puffer weiter, der helle Streifen in der Zeitleiste zeigt, wie weit geladen ist
   - Puffer-Vorrat (z. B. 120 s) und **Vorladen der nächsten Folge**, sobald die laufende Folge komplett im Puffer ist
+  - **mehrere Verbindungen pro Video** (Standard 4): Flimmer lädt die nächsten Stücke gleichzeitig und bekommt so auch dann genug ab, wenn nebenbei andere Programme die Leitung nutzen; abgebrochene oder hängende Verbindungen holen nur den fehlenden Rest neu
   - Intro/Abspann überspringen, nächste Folge mit Countdown, „Schaust du noch?“
   - Untertitel- und Tonspur-Logik (z. B. japanischer Ton → deutsche Untertitel), Trickplay-Vorschau
   - Geschwindigkeit, Qualität, Versatz für Ton und Untertitel, Statistik, Screenshot

@@ -31,6 +31,13 @@ public static class PlayerLauncher
     /// <summary>SyncPlay sets this for the next start: one item, the group controls it.</summary>
     public static bool NextIsSync { get; set; }
 
+    // A start asks the server for the episode list first; on a slow line that takes seconds and people click again.
+    // Every finished start used to open a new player and close the previous one, so the buffer began at zero
+    // several times. Now a repeated click on the same title is ignored and of different titles the last one wins.
+    private static int _startGen;
+    private static string? _startingId;
+    private static DateTime _startingSince;
+
     public static async Task PlayAsync(BaseItem item, bool fromStart = false, long? startTicks = null)
     {
         var sync = NextIsSync;
@@ -39,6 +46,26 @@ public static class PlayerLauncher
         {
             Dialogs.Error(Loc.T("Player.NoMpv"));
             return;
+        }
+        if (!sync && _startingId == item.Id && (DateTime.UtcNow - _startingSince).TotalSeconds < 30)
+        {
+            Log.Info($"play: {item.Name} is already starting, click ignored");
+            return;
+        }
+        var gen = ++_startGen;
+        _startingId = item.Id;
+        _startingSince = DateTime.UtcNow;
+        try { await StartAsync(item, fromStart, startTicks, sync, gen); }
+        finally { if (gen == _startGen) _startingId = null; }
+    }
+
+    private static async Task StartAsync(BaseItem item, bool fromStart, long? startTicks, bool sync, int gen)
+    {
+        bool Superseded()
+        {
+            if (gen == _startGen) return false;
+            Log.Info($"play: start of {item.Name} replaced by a newer one");
+            return true;
         }
         var api = AppState.Api;
         var online = AppState.IsOnline && api != null;
@@ -49,6 +76,7 @@ public static class PlayerLauncher
             if (!online) return;
             var seriesId = item.IsSeries ? item.Id : item.SeriesId!;
             item = (await api!.GetNextUpAsync(1, seriesId)).FirstOrDefault() ?? (await api.GetEpisodesAsync(seriesId)).First();
+            if (Superseded()) return;
         }
 
         // Queue: the rest of the series after this episode
@@ -60,6 +88,7 @@ public static class PlayerLauncher
             {
                 try { eps = await api!.GetEpisodesAsync(item.SeriesId); }
                 catch { eps = new() { item }; }
+                if (Superseded()) return;
             }
             else
             {
@@ -82,6 +111,7 @@ public static class PlayerLauncher
             start = full.UserData is { Played: false } ud ? ud.PlaybackPositionTicks : 0;
         }
 
+        if (Superseded()) return;
         if (sync) queue = new List<BaseItem> { item };
         else if (SyncPlay.InGroup && online)
         {
@@ -141,6 +171,8 @@ public static class PlayerLauncher
         {
             entry.Url = api.DirectStreamUrl(item.Id, src.Id) + (info.PlaySessionId != null ? $"&playSessionId={info.PlaySessionId}" : "")
                 + (src.LiveStreamId != null ? $"&liveStreamId={src.LiveStreamId}" : "");
+            // a file of known size: load it over several connections (live TV has no end, it stays on one)
+            if (!entry.IsLive && src.LiveStreamId == null) entry.Url = StreamBooster.Wrap(entry.Url);
         }
         else
         {

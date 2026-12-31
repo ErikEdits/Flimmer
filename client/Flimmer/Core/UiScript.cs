@@ -104,6 +104,16 @@ public static class UiScript
                         break;
                     }
                     case "snapctl": SnapOwned(w, Path.Combine(dir, arg)); break;
+                    case "streamhash": // reads the playing video once more through Flimmer's parallel loader and logs its SHA-256
+                        if (Flimmer.Player.PlayerLauncher.Current?.ScriptUrl() is { } su)
+                        {
+                            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+                            var started = DateTime.UtcNow;
+                            var bytes = await http.GetByteArrayAsync(su);
+                            Log.Info($"streamhash: {bytes.Length} bytes, sha256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant()}, " +
+                                     $"{(DateTime.UtcNow - started).TotalSeconds:0.0} s, parallel {StreamBooster.IsWrapped(su)}");
+                        }
+                        break;
                     case "pageinfo": // logs the shown page (home: its rows) and whether the offline banner shows
                         var content = Nav.Frame?.Content;
                         var banner = (w as MainWindow)?.OfflineBanner.Visibility == Visibility.Visible;

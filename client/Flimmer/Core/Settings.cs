@@ -62,6 +62,8 @@ public sealed class UserPrefs
     public int BufferAheadSeconds { get; set; } = 120;
     public int BufferMaxMb { get; set; } = 1024;
     public bool PrefetchNextEpisode { get; set; } = true;
+    /// <summary>Connections per streamed video (StreamBooster); 1 = one connection as before.</summary>
+    public int StreamConnections { get; set; } = 4;
 
     // Playback
     public bool PreferDirectPlay { get; set; } = true;

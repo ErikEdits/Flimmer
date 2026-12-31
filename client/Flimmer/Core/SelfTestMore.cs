@@ -10,6 +10,76 @@ public static partial class SelfTest
 {
     private static bool Skip(string name) => (Environment.GetEnvironmentVariable("FLIMMER_SELFTEST_SKIP") ?? "").Split(',').Contains(name);
 
+    /// <summary>
+    /// Parallel streaming (StreamBooster): what mpv gets must be exactly the file, for every kind of request mpv makes
+    /// (from the start, jumps, a range, the last bytes, two readers at once, a reader that stops early).
+    /// Runs with 64 KB parts, so the 4 MB test file is about 65 parts.
+    /// </summary>
+    private static async Task ParallelStreamAsync(PlayEntry entry)
+    {
+        var up = StreamBooster.UpstreamOf(entry.Url);
+        Check("parallel stream: player URL goes through Flimmer", up != null, StreamBooster.Connections + " connections");
+        if (up == null) return;
+        StreamBooster.Reset();
+        StreamBooster.TestChunkSize = 64 * 1024;
+        StreamBooster.MaxParallelSeen = 0;
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+            var file = await http.GetByteArrayAsync(up);
+            var whole = await http.GetByteArrayAsync(entry.Url);
+            Check("parallel stream: whole file identical", whole.AsSpan().SequenceEqual(file), $"{file.Length / 1024} KB, up to {StreamBooster.MaxParallelSeen} parts at once");
+            Check("parallel stream: several connections used", StreamBooster.MaxParallelSeen == StreamBooster.Connections, StreamBooster.MaxParallelSeen.ToString());
+
+            async Task<(int code, byte[] body)> RangeAsync(string range)
+            {
+                using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, entry.Url);
+                req.Headers.TryAddWithoutValidation("Range", range);
+                using var res = await http.SendAsync(req);
+                return ((int)res.StatusCode, await res.Content.ReadAsByteArrayAsync());
+            }
+            var rnd = new Random(7);
+            var bad = new List<string>();
+            for (var i = 0; i < 15; i++)
+            {
+                var a = rnd.NextInt64(file.Length);
+                var len = rnd.Next(1, 400_000);
+                var (spec, from, to) = (i % 3) switch
+                {
+                    0 => ($"bytes={a}-", a, file.Length - 1L),
+                    1 => ($"bytes={a}-{a + len - 1}", a, Math.Min(file.Length - 1L, a + len - 1)),
+                    _ => ($"bytes=-{len}", Math.Max(0, file.Length - (long)len), file.Length - 1L),
+                };
+                var (code, got) = await RangeAsync(spec);
+                if (code != 206 || !got.AsSpan().SequenceEqual(file.AsSpan((int)from, (int)(to - from + 1)))) bad.Add($"{spec}→{code}/{got.Length}");
+            }
+            Check("parallel stream: jumps and ranges identical", bad.Count == 0, bad.Count == 0 ? "15/15" : string.Join(", ", bad));
+            var (c416, _) = await RangeAsync($"bytes={file.Length + 10}-");
+            Check("parallel stream: range behind the end", c416 == 416, c416.ToString());
+
+            // two readers at once (mpv plus the preloaded next episode / a jump while the old read still runs)
+            var both = await Task.WhenAll(RangeAsync($"bytes={file.Length / 3}-"), RangeAsync("bytes=0-"));
+            Check("parallel stream: two readers at once",
+                both[0].body.AsSpan().SequenceEqual(file.AsSpan(file.Length / 3)) && both[1].body.AsSpan().SequenceEqual(file));
+
+            // a reader that stops early (mpv jumps away) leaves nothing broken
+            using (var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, entry.Url))
+            using (var res = await http.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
+            await using (var st = await res.Content.ReadAsStreamAsync())
+            {
+                var tmp = new byte[100_000];
+                await st.ReadAtLeastAsync(tmp, tmp.Length);
+            }
+            var again = await http.GetByteArrayAsync(entry.Url);
+            Check("parallel stream: identical after an aborted read", again.AsSpan().SequenceEqual(file));
+        }
+        finally
+        {
+            StreamBooster.TestChunkSize = null;
+            StreamBooster.Reset();
+        }
+    }
+
     private static async Task<BaseItem?> ViewAsync(string collectionType) =>
         (await AppState.Api!.GetViewsAsync()).FirstOrDefault(v => v.CollectionType == collectionType);
 

@@ -121,6 +121,7 @@ public sealed class SettingsPage : SimplePage
         Number(bu, Loc.T("Set.BufferAhead"), P.BufferAheadSeconds, 30, 900, 30, "s", v => { P.BufferAheadSeconds = (int)v; SavePrefs(); }, Loc.T("Set.BufferAheadHint"));
         Toggle(bu, Loc.T("Set.Prefetch"), P.PrefetchNextEpisode, v => { P.PrefetchNextEpisode = v; SavePrefs(); }, Loc.T("Set.PrefetchHint"));
         Number(bu, Loc.T("Set.BufferMax"), P.BufferMaxMb, 128, 4096, 128, "MB", v => { P.BufferMaxMb = (int)v; SavePrefs(); }, Loc.T("Set.BufferMaxHint"));
+        Number(bu, Loc.T("Set.Connections"), P.StreamConnections, 1, 8, 1, "", v => { P.StreamConnections = (int)v; SavePrefs(); }, Loc.T("Set.ConnectionsHint"));
 
         // Episodes
         var ep = Section(Loc.T("Set.Episodes"));
