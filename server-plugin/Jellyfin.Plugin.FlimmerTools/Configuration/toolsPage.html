@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Flimmer Werkzeuge</title>
+</head>
+<body>
+    <div id="flimmerToolsPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <style>
+            #flimmerToolsPage .fwTabs { display: flex; gap: .5em; margin: .5em 0 1.2em; }
+            #flimmerToolsPage .fwTab { background: transparent; color: inherit; border: 1px solid rgba(128,128,128,.4); border-radius: .3em; padding: .45em 1.1em; cursor: pointer; font: inherit; }
+            #flimmerToolsPage .fwTab.active { background: rgba(0,164,220,.25); border-color: #00a4dc; }
+            #flimmerToolsPage .fwGrid { display: grid; grid-template-columns: minmax(16em, 1fr) minmax(20em, 2fr); gap: 1.2em; align-items: start; }
+            @media (max-width: 60em) { #flimmerToolsPage .fwGrid { grid-template-columns: 1fr; } }
+            #flimmerToolsPage .fwPanel { background: rgba(128,128,128,.08); border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .9em 1em; }
+            #flimmerToolsPage .fwToolList { display: flex; flex-direction: column; gap: .4em; max-height: 26em; overflow-y: auto; }
+            #flimmerToolsPage .fwTool { text-align: left; background: rgba(128,128,128,.1); color: inherit; border: 1px solid transparent; border-radius: .3em; padding: .5em .7em; cursor: pointer; font: inherit; }
+            #flimmerToolsPage .fwTool:hover { background: rgba(128,128,128,.2); }
+            #flimmerToolsPage .fwTool.sel { border-color: #00a4dc; background: rgba(0,164,220,.18); }
+            #flimmerToolsPage .fwTool .k { opacity: .7; font-size: .85em; }
+            #flimmerToolsPage .fwProblem { color: #ff6b6b; font-size: .85em; }
+            #flimmerToolsPage .fwMuted { opacity: .7; font-size: .9em; }
+            #flimmerToolsPage .fwNotice { background: rgba(255,170,0,.15); border: 1px solid rgba(255,170,0,.5); border-radius: .3em; padding: .6em .8em; margin-bottom: 1em; }
+            #flimmerToolsPage .fwError { color: #ff6b6b; margin-top: .5em; white-space: pre-wrap; }
+            #flimmerToolsPage .fwRuns { display: flex; flex-direction: column; gap: .35em; }
+            #flimmerToolsPage .fwRun { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; padding: .45em .7em; border-radius: .3em; background: rgba(128,128,128,.1); border: 1px solid transparent; }
+            #flimmerToolsPage .fwRun.att { border-color: #00a4dc; }
+            #flimmerToolsPage .fwRun .t { font-weight: 600; }
+            #flimmerToolsPage .fwRun .i { opacity: .75; max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #flimmerToolsPage .fwRun .sp { flex: 1; }
+            #flimmerToolsPage .fwBadge { font-size: .8em; padding: .15em .5em; border-radius: 1em; background: rgba(128,128,128,.3); }
+            #flimmerToolsPage .fwBadge.running { background: rgba(0,164,220,.4); }
+            #flimmerToolsPage .fwBadge.done { background: rgba(60,180,75,.45); }
+            #flimmerToolsPage .fwBadge.failed, #flimmerToolsPage .fwBadge.error { background: rgba(220,50,50,.5); }
+            #flimmerToolsPage .fwBadge.stopped { background: rgba(255,170,0,.45); }
+            #flimmerToolsPage .fwSmall { background: transparent; color: inherit; border: 1px solid rgba(128,128,128,.45); border-radius: .3em; padding: .25em .7em; cursor: pointer; font: inherit; font-size: .9em; }
+            #flimmerToolsPage .fwSmall:hover { background: rgba(128,128,128,.2); }
+            #flimmerToolsPage .fwConsole { margin-top: 1.2em; }
+            #flimmerToolsPage .fwConsoleHead { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; margin-bottom: .5em; }
+            #flimmerToolsPage .fwConsoleHead .h { font-weight: 600; font-size: 1.1em; }
+            #flimmerToolsPage #fwTerm { height: 30em; background: #0c0c0c; border-radius: .3em; padding: .4em; box-sizing: border-box; }
+            #flimmerToolsPage .fwConsole.big { position: fixed; inset: 0; z-index: 1000; margin: 0; padding: .8em; background: #101010; display: flex; flex-direction: column; }
+            #flimmerToolsPage .fwConsole.big #fwTerm { flex: 1; height: auto; }
+            #flimmerToolsPage .fwConsole.big .fwWeb { display: none; }
+            #flimmerToolsPage .fwWeb { margin-top: .8em; }
+            #flimmerToolsPage .fwWeb iframe { width: 100%; height: 75vh; border: 1px solid rgba(128,128,128,.4); border-radius: .3em; background: #fff; }
+            #flimmerToolsPage .fwPorts { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+            #flimmerToolsPage .fwPorts input { width: 7em; padding: .3em .5em; border-radius: .3em; border: 1px solid rgba(128,128,128,.45); background: rgba(0,0,0,.2); color: inherit; font: inherit; }
+            #flimmerToolsPage .fwTargetRow { display: grid; grid-template-columns: 1fr 2fr auto; gap: .6em; align-items: end; margin-bottom: .4em; }
+            #flimmerToolsPage .fwTargetRow input { width: 100%; box-sizing: border-box; }
+            #flimmerToolsPage .fwTargetRow .inputContainer { margin-bottom: 0; }
+            #flimmerToolsPage code { background: rgba(128,128,128,.2); padding: 0 .3em; border-radius: .2em; }
+        </style>
+        <div data-role="content">
+            <div class="content-primary">
+                <h2 class="sectionTitle">Werkzeuge</h2>
+                <div class="fwTabs">
+                    <button type="button" class="fwTab active" data-tab="run">Starten</button>
+                    <button type="button" class="fwTab" data-tab="settings">Einstellungen</button>
+                </div>
+
+                <div id="fwRunTab">
+                    <div id="fwNotice" class="fwNotice" hidden></div>
+                    <div class="fwGrid">
+                        <div class="fwPanel">
+                            <div style="display:flex;align-items:center;gap:.5em;margin-bottom:.6em">
+                                <b style="flex:1">Programme und Skripte</b>
+                                <button type="button" class="fwSmall" id="fwRescan">Neu einlesen</button>
+                            </div>
+                            <div id="fwToolList" class="fwToolList"></div>
+                            <div id="fwFolder" class="fwMuted" style="margin-top:.7em"></div>
+                        </div>
+                        <div class="fwPanel">
+                            <h3 id="fwToolTitle" style="margin-top:0">Werkzeug wählen</h3>
+                            <div id="fwToolKind" class="fwMuted" style="margin-top:-.6em;margin-bottom:.8em"></div>
+                            <div class="selectContainer">
+                                <label class="selectLabel" for="fwTarget">Zielordner</label>
+                                <select is="emby-select" id="fwTarget"></select>
+                                <div class="fieldDescription">Das Programm läuft in diesem Ordner – was es speichert, landet dort.</div>
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="fwInput">Eingabe</label>
+                                <input is="emby-input" id="fwInput" type="text" autocomplete="off" placeholder="z. B. ein Link – leer lassen, wenn das Programm selbst fragt" />
+                                <div class="fieldDescription">
+                                    Geht als Argumente an das Programm (Leerzeichen trennen, „Anführungszeichen“ halten zusammen).
+                                    <code>{ziel}</code> wird durch den Zielordner ersetzt. Fragt das Programm etwas, antwortest du unten in der Konsole.
+                                </div>
+                            </div>
+                            <button is="emby-button" type="button" id="fwStart" class="raised button-submit block emby-button"><span>Starten</span></button>
+                            <div id="fwStartError" class="fwError"></div>
+                        </div>
+                    </div>
+
+                    <h3 style="margin-top:1.5em">Läufe</h3>
+                    <div id="fwRuns" class="fwRuns"><div class="fwMuted">Noch nichts gestartet.</div></div>
+
+                    <div id="fwConsole" class="fwConsole" hidden>
+                        <div class="fwConsoleHead">
+                            <span class="h" id="fwConsoleTitle"></span>
+                            <span class="fwBadge" id="fwConsoleState"></span>
+                            <span class="fwMuted" id="fwConsoleInfo"></span>
+                            <span style="flex:1"></span>
+                            <button type="button" class="fwSmall" id="fwStop">Stoppen</button>
+                            <button type="button" class="fwSmall" id="fwAgain">Nochmal starten</button>
+                            <button type="button" class="fwSmall" id="fwBig">Großansicht</button>
+                        </div>
+                        <div id="fwTerm"></div>
+                        <div class="fwWeb" id="fwWeb">
+                            <div class="fwPorts" id="fwPorts">
+                                <span class="fwMuted" id="fwPortsText">Weboberfläche des Programms:</span>
+                                <span id="fwPortButtons"></span>
+                                <input type="number" id="fwPortInput" min="1" max="65535" placeholder="Port" />
+                                <button type="button" class="fwSmall" id="fwPortShow">Anzeigen</button>
+                            </div>
+                            <div id="fwFrameBox" hidden style="margin-top:.6em">
+                                <div style="display:flex;gap:.6em;align-items:center;margin-bottom:.4em">
+                                    <span class="fwMuted" id="fwFrameInfo"></span>
+                                    <span style="flex:1"></span>
+                                    <a class="fwSmall" id="fwFrameTab" target="_blank" rel="noopener" style="text-decoration:none">In neuem Tab öffnen</a>
+                                    <button type="button" class="fwSmall" id="fwFrameReload">Neu laden</button>
+                                    <button type="button" class="fwSmall" id="fwFrameClose">Schließen</button>
+                                </div>
+                                <iframe id="fwFrame" title="Weboberfläche des Werkzeugs"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="fwSettingsTab" hidden>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="fwToolsFolder">Werkzeug-Ordner</label>
+                        <input is="emby-input" id="fwToolsFolder" type="text" autocomplete="off" />
+                        <div class="fieldDescription" id="fwToolsFolderHelp">
+                            Hier legst du Programme und Skripte ab (z. B. per FileZilla). Leer lassen = Standardordner.
+                        </div>
+                    </div>
+
+                    <h3>Zielordner</h3>
+                    <p class="fwMuted" style="margin-top:-.4em">Nur in diesen Ordnern darf ein Werkzeug laufen und Dateien ablegen. Pfade so, wie der Server sie sieht (z. B. <code>/media/filme</code> oder <code>D:\Filme</code>).</p>
+                    <div id="fwTargets"></div>
+                    <div style="display:flex;gap:.6em;flex-wrap:wrap;margin:.4em 0 1.2em">
+                        <button type="button" class="fwSmall" id="fwAddTarget">+ Zielordner</button>
+                        <button type="button" class="fwSmall" id="fwAddLibraries">Ordner der Bibliotheken übernehmen</button>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="fwScan" />
+                            <span>Bibliothek nach dem Lauf scannen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Liegt der Zielordner in einer Bibliothek, sucht Jellyfin danach nach neuen Dateien.</div>
+                    </div>
+
+                    <p class="fwMuted">
+                        Nur Admins sehen diese Seite. Werkzeuge laufen mit den Rechten des Jellyfin-Servers – leg nur Programme in den Ordner, denen du vertraust.
+                    </p>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Speichern</span></button>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '566f323a-8487-478a-87fa-44afea21cdef';
+                var page = (document.currentScript && document.currentScript.closest('#flimmerToolsPage')) || document.querySelector('#flimmerToolsPage');
+                var $ = function (sel) { return page.querySelector(sel); };
+                var data = { tools: [], targets: [] };
+                var selectedTool = null;
+                var runs = [];
+                var attached = null;
+                var attachGen = 0;
+                var offset = 0;
+                var term = null, fit = null;
+                var timers = [];
+                var visible = false;
+                var webShownFor = null;
+                var inQueue = '', inBusy = false;
+                var last = {};
+                try { last = JSON.parse(localStorage.getItem('flimmerWerkzeuge.last') || '{}'); } catch (e) { last = {}; }
+
+                function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text !== undefined && text !== null) { e.textContent = text; } return e; }
+                function url(p, q) { return ApiClient.getUrl('FlimmerTools/' + p, q); }
+                function post(p, body, json) {
+                    return ApiClient.ajax({ type: 'POST', url: url(p), data: JSON.stringify(body || {}), contentType: 'application/json', dataType: json ? 'json' : undefined });
+                }
+                function errorText(e, fallback) {
+                    if (e && typeof e.json === 'function') {
+                        return e.json().then(function (j) { return (j && j.error) || fallback; }, function () { return fallback + ' (' + e.status + ')'; });
+                    }
+                    return Promise.resolve(fallback);
+                }
+                function b64(s) { var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) { a[i] = bin.charCodeAt(i); } return a; }
+                function time(d) { if (!d) { return ''; } var t = new Date(d); return t.toLocaleDateString() + ' ' + t.toLocaleTimeString().slice(0, 5); }
+                function stateText(r) {
+                    return { running: 'läuft', done: 'fertig', failed: 'Fehler (Code ' + r.exitCode + ')', stopped: 'gestoppt', error: 'Start fehlgeschlagen' }[r.state] || r.state;
+                }
+                function saveLast() { try { localStorage.setItem('flimmerWerkzeuge.last', JSON.stringify(last)); } catch (e) { } }
+
+                // ------------------------------------------------------------ console (xterm.js)
+
+                function loadAssets() {
+                    if (window.Terminal && window.FitAddon) { return Promise.resolve(); }
+                    function script(src) {
+                        return new Promise(function (res, rej) {
+                            var amd = window.define; window.define = undefined; // load as plain script, not as AMD module
+                            var s = document.createElement('script');
+                            s.src = src;
+                            s.onload = function () { window.define = amd; res(); };
+                            s.onerror = function () { window.define = amd; rej(new Error(src)); };
+                            document.head.appendChild(s);
+                        });
+                    }
+                    if (!document.querySelector('link[data-fw-xterm]')) {
+                        var css = document.createElement('link');
+                        css.rel = 'stylesheet'; css.href = url('Assets/xterm.css'); css.setAttribute('data-fw-xterm', '1');
+                        document.head.appendChild(css);
+                    }
+                    return script(url('Assets/xterm.js')).then(function () { return script(url('Assets/addon-fit.js')); });
+                }
+
+                function ensureTerm() {
+                    if (term) { return; }
+                    term = new window.Terminal({
+                        cursorBlink: true, scrollback: 5000, fontSize: 14, allowProposedApi: false,
+                        fontFamily: 'Consolas, "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace',
+                        theme: { background: '#0c0c0c' }
+                    });
+                    fit = new (window.FitAddon.FitAddon || window.FitAddon)();
+                    term.loadAddon(fit);
+                    term.open($('#fwTerm'));
+                    term.onData(function (d) {
+                        if (!attached || attached.state !== 'running') { return; }
+                        if (attached.mode === 'Pipes') {
+                            // no terminal on the server: echo locally
+                            term.write(d.replace(/\r/g, '\r\n').replace(/\u007f/g, '\b \b'));
+                        }
+                        inQueue += d;
+                        if (!inBusy) { flushInput(); }
+                    });
+                    term.onResize(function (s) {
+                        if (attached && attached.state === 'running') { post('Runs/' + attached.id + '/Resize', { Cols: s.cols, Rows: s.rows }); }
+                    });
+                    window.addEventListener('resize', refit);
+                }
+
+                function refit() { if (term && fit && !$('#fwConsole').hidden) { try { fit.fit(); } catch (e) { } } }
+
+                function flushInput() {
+                    if (!inQueue || !attached) { inBusy = false; inQueue = ''; return; }
+                    inBusy = true;
+                    var d = inQueue; inQueue = '';
+                    post('Runs/' + attached.id + '/Input', { Data: d }).then(flushInput, flushInput);
+                }
+
+                function attach(run) {
+                    ensureTerm();
+                    attachGen++;
+                    attached = run;
+                    offset = 0;
+                    webShownFor = null;
+                    $('#fwFrameBox').hidden = true;
+                    $('#fwFrame').src = 'about:blank';
+                    $('#fwPortButtons').textContent = '';
+                    $('#fwConsole').hidden = false;
+                    term.reset();
+                    term.options.convertEol = run.mode === 'Pipes';
+                    refit();
+                    updateHead(run);
+                    renderRuns();
+                    poll(attachGen);
+                    if (run.state === 'running') {
+                        post('Runs/' + run.id + '/Resize', { Cols: term.cols, Rows: term.rows });
+                        term.focus();
+                    }
+                    if (run.webPort) { showWeb(run.webPort); }
+                }
+
+                function updateHead(r) {
+                    attached = Object.assign(attached || {}, r);
+                    $('#fwConsoleTitle').textContent = r.toolName + (r.input ? ' ' + r.input : '');
+                    var badge = $('#fwConsoleState');
+                    badge.className = 'fwBadge ' + r.state;
+                    badge.textContent = stateText(r);
+                    $('#fwConsoleInfo').textContent = '→ ' + r.target + (r.mode === 'Pipes' ? ' · ohne Terminal' : '');
+                    $('#fwStop').hidden = r.state !== 'running';
+                    $('#fwWeb').hidden = r.state !== 'running';
+                    term.options.convertEol = r.mode === 'Pipes';
+                }
+
+                function poll(gen) {
+                    if (gen !== attachGen || !attached || !visible) { return; }
+                    ApiClient.getJSON(url('Runs/' + attached.id + '/Output', { from: offset, wait: true })).then(function (r) {
+                        if (gen !== attachGen) { return; }
+                        if (r.truncated && offset > 0) { term.write('\r\n\u001b[90m[… ältere Ausgabe übersprungen …]\u001b[0m\r\n'); }
+                        if (r.data) { term.write(b64(r.data)); }
+                        offset = r.to;
+                        var wasRunning = attached.state === 'running';
+                        updateHead(r.run);
+                        if (wasRunning && r.run.state !== 'running') { loadRuns(); }
+                        if (r.run.state === 'running' || r.to < r.end) { setTimeout(function () { poll(gen); }, r.to < r.end ? 0 : 30); }
+                    }, function () {
+                        if (gen === attachGen) { setTimeout(function () { poll(gen); }, 2000); }
+                    });
+                }
+
+                // ------------------------------------------------------------ web interface of the program
+
+                function pollPorts() {
+                    if (!visible || !attached || attached.state !== 'running' || $('#fwConsole').hidden) { return; }
+                    var id = attached.id;
+                    ApiClient.getJSON(url('Runs/' + id + '/Ports')).then(function (r) {
+                        if (!attached || attached.id !== id) { return; }
+                        var box = $('#fwPortButtons');
+                        box.textContent = '';
+                        (r.ports || []).forEach(function (p) {
+                            var b = el('button', 'fwSmall', 'Port ' + p + ' anzeigen');
+                            b.type = 'button';
+                            b.style.marginRight = '.4em';
+                            b.addEventListener('click', function () { showWeb(p); });
+                            box.appendChild(b);
+                        });
+                        $('#fwPortsText').textContent = (r.ports || []).length ? 'Das Programm hat eine Weboberfläche geöffnet:' : 'Weboberfläche des Programms (keine erkannt) – Port:';
+                        if (r.ports && r.ports.length === 1 && webShownFor !== id && !last.noAutoWeb) { showWeb(r.ports[0]); }
+                    });
+                }
+
+                function showWeb(port) {
+                    if (!attached) { return; }
+                    var id = attached.id;
+                    webShownFor = id;
+                    post('Runs/' + id + '/Web', { Port: port }, true).then(function (r) {
+                        if (!attached || attached.id !== id || !r.url) { return; }
+                        var full = ApiClient.getUrl(r.url);
+                        $('#fwFrameBox').hidden = false;
+                        $('#fwFrameInfo').textContent = 'Port ' + port + ' · über Jellyfin durchgereicht';
+                        $('#fwFrameTab').href = full;
+                        $('#fwFrame').src = full;
+                    }, function (e) { errorText(e, 'Weboberfläche nicht anzeigbar').then(function (t) { $('#fwPortsText').textContent = t; }); });
+                }
+
+                // ------------------------------------------------------------ tools and runs
+
+                function loadTools() {
+                    return ApiClient.getJSON(url('Tools')).then(function (r) {
+                        data = r;
+                        renderTools();
+                        renderTargets();
+                        var notice = $('#fwNotice');
+                        if (!r.targets.length) {
+                            notice.hidden = false;
+                            notice.textContent = 'Noch kein Zielordner eingerichtet – unter „Einstellungen“ festlegen, wo Werkzeuge laufen und Dateien ablegen dürfen.';
+                        } else {
+                            notice.hidden = true;
+                        }
+                        $('#fwFolder').textContent = 'Werkzeug-Ordner auf dem Server (' + r.system + '): ' + r.folder + (r.folderExists ? '' : ' – fehlt!');
+                        $('#fwToolsFolderHelp').textContent = 'Hier legst du Programme und Skripte ab (z. B. per FileZilla). Leer lassen = Standardordner ' + r.defaultFolder + '.';
+                    });
+                }
+
+                function renderTools() {
+                    var list = $('#fwToolList');
+                    list.textContent = '';
+                    if (!data.tools.length) {
+                        list.appendChild(el('div', 'fwMuted', 'Keine Programme gefunden. Lege Dateien (Programme, .sh, .py, .ps1, .bat, .js, .jar …) in den Werkzeug-Ordner und drück „Neu einlesen“.'));
+                    }
+                    if (!selectedTool && last.tool) { selectedTool = data.tools.filter(function (t) { return t.id === last.tool; })[0] || null; }
+                    if (selectedTool) { selectedTool = data.tools.filter(function (t) { return t.id === selectedTool.id; })[0] || null; }
+                    data.tools.forEach(function (t) {
+                        var b = el('button', 'fwTool' + (selectedTool && selectedTool.id === t.id ? ' sel' : ''));
+                        b.type = 'button';
+                        b.appendChild(el('div', null, t.name));
+                        b.appendChild(el('div', 'k', t.kind + ' · ' + t.id));
+                        if (t.problem) { b.appendChild(el('div', 'fwProblem', t.problem)); }
+                        b.addEventListener('click', function () { selectTool(t); });
+                        list.appendChild(b);
+                    });
+                    showSelected();
+                }
+
+                function selectTool(t) {
+                    selectedTool = t;
+                    last.tool = t.id;
+                    if (last.inputs && last.inputs[t.id] !== undefined) { $('#fwInput').value = last.inputs[t.id]; }
+                    saveLast();
+                    renderTools();
+                }
+
+                function showSelected() {
+                    var t = selectedTool;
+                    $('#fwToolTitle').textContent = t ? t.name : 'Werkzeug wählen';
+                    $('#fwToolKind').textContent = t ? t.kind + (t.problem ? ' – ' + t.problem : '') : 'Links ein Programm oder Skript anklicken.';
+                    $('#fwStart').disabled = !t || !!t.problem || !data.targets.length;
+                }
+
+                function renderTargets() {
+                    var sel = $('#fwTarget');
+                    var keep = sel.value || (last.target !== undefined ? String(last.target) : '');
+                    sel.textContent = '';
+                    data.targets.forEach(function (t) {
+                        var o = el('option', null, t.name + ' – ' + t.path + (t.exists ? '' : ' (wird angelegt)'));
+                        o.value = String(t.index);
+                        sel.appendChild(o);
+                    });
+                    if (keep && data.targets.some(function (t) { return String(t.index) === keep; })) { sel.value = keep; }
+                    showSelected();
+                }
+
+                function start(toolId, input, target) {
+                    $('#fwStartError').textContent = '';
+                    loadAssets().then(function () {
+                        ensureTerm();
+                        $('#fwConsole').hidden = false;
+                        refit();
+                        return post('Runs', { Tool: toolId, Input: input, Target: target, Cols: term.cols, Rows: term.rows }, true);
+                    }).then(function (run) {
+                        last.tool = toolId; last.target = target;
+                        last.inputs = last.inputs || {}; last.inputs[toolId] = input;
+                        saveLast();
+                        attach(run);
+                        loadRuns();
+                    }, function (e) {
+                        errorText(e, 'Starten fehlgeschlagen').then(function (t) { $('#fwStartError').textContent = t; });
+                    });
+                }
+
+                function loadRuns() {
+                    return ApiClient.getJSON(url('Runs')).then(function (r) {
+                        runs = r;
+                        renderRuns();
+                    });
+                }
+
+                function renderRuns() {
+                    var box = $('#fwRuns');
+                    box.textContent = '';
+                    if (!runs.length) { box.appendChild(el('div', 'fwMuted', 'Noch nichts gestartet.')); return; }
+                    runs.forEach(function (r) {
+                        var row = el('div', 'fwRun' + (attached && attached.id === r.id ? ' att' : ''));
+                        row.appendChild(el('span', 't', r.toolName));
+                        if (r.input) { var i = el('span', 'i', r.input); i.title = r.input; row.appendChild(i); }
+                        row.appendChild(el('span', 'fwMuted', '→ ' + r.target + ' · ' + time(r.started)));
+                        row.appendChild(el('span', 'sp'));
+                        row.appendChild(el('span', 'fwBadge ' + r.state, stateText(r)));
+                        function btn(text, fn) { var b = el('button', 'fwSmall', text); b.type = 'button'; b.addEventListener('click', fn); row.appendChild(b); }
+                        btn('Anzeigen', function () { loadAssets().then(function () { attach(r); }); });
+                        if (r.state === 'running') {
+                            btn('Stoppen', function () { post('Runs/' + r.id + '/Stop').then(loadRuns); });
+                        } else {
+                            btn('Nochmal', function () { again(r); });
+                            btn('Entfernen', function () {
+                                ApiClient.ajax({ type: 'DELETE', url: url('Runs/' + r.id) }).then(function () {
+                                    if (attached && attached.id === r.id) { attached = null; attachGen++; $('#fwConsole').hidden = true; }
+                                    loadRuns();
+                                });
+                            });
+                        }
+                        box.appendChild(row);
+                    });
+                }
+
+                function again(r) {
+                    var t = data.targets.filter(function (x) { return x.name === r.target && x.path === r.targetPath; })[0]
+                        || data.targets.filter(function (x) { return x.path === r.targetPath; })[0];
+                    if (!t) { $('#fwStartError').textContent = 'Der Zielordner dieses Laufs ist nicht mehr eingerichtet.'; return; }
+                    start(r.tool, r.input, t.index);
+                }
+
+                // ------------------------------------------------------------ settings
+
+                function targetRow(t) {
+                    var row = el('div', 'fwTargetRow');
+                    function field(label, value, cls) {
+                        var c = el('div', 'inputContainer');
+                        var l = el('label', 'inputLabel inputLabelUnfocused', label);
+                        var i = document.createElement('input');
+                        i.type = 'text'; i.className = cls + ' emby-input'; i.value = value || ''; i.autocomplete = 'off';
+                        c.appendChild(l); c.appendChild(i);
+                        return c;
+                    }
+                    row.appendChild(field('Name', t.Name, 'fwTName'));
+                    row.appendChild(field('Pfad auf dem Server', t.Path, 'fwTPath'));
+                    var del = el('button', 'fwSmall', 'Entfernen');
+                    del.type = 'button';
+                    del.style.marginBottom = '.3em';
+                    del.addEventListener('click', function () { row.remove(); });
+                    row.appendChild(del);
+                    $('#fwTargets').appendChild(row);
+                }
+
+                function readTargets() {
+                    var list = [];
+                    page.querySelectorAll('#fwTargets .fwTargetRow').forEach(function (row) {
+                        var n = row.querySelector('.fwTName').value.trim(), p = row.querySelector('.fwTPath').value.trim();
+                        if (p) { list.push({ Name: n || p, Path: p }); }
+                    });
+                    return list;
+                }
+
+                function loadSettings() {
+                    return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                        $('#fwToolsFolder').value = c.ToolsFolder || '';
+                        $('#fwScan').checked = c.ScanLibraryAfterRun !== false;
+                        $('#fwTargets').textContent = '';
+                        (c.Targets || []).forEach(targetRow);
+                        if (!(c.Targets || []).length) { targetRow({ Name: '', Path: '' }); }
+                    });
+                }
+
+                function showTab(name) {
+                    page.querySelectorAll('.fwTab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
+                    $('#fwRunTab').hidden = name !== 'run';
+                    $('#fwSettingsTab').hidden = name !== 'settings';
+                    if (name === 'settings') { loadSettings(); } else { refit(); }
+                }
+
+                // ------------------------------------------------------------ wiring
+
+                page.querySelectorAll('.fwTab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
+                $('#fwRescan').addEventListener('click', loadTools);
+                $('#fwTarget').addEventListener('change', function () { last.target = parseInt($('#fwTarget').value, 10); saveLast(); });
+                $('#fwStart').addEventListener('click', function () {
+                    if (!selectedTool) { return; }
+                    start(selectedTool.id, $('#fwInput').value, parseInt($('#fwTarget').value, 10));
+                });
+                $('#fwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#fwStart').click(); } });
+                $('#fwStop').addEventListener('click', function () { if (attached) { post('Runs/' + attached.id + '/Stop').then(loadRuns); } });
+                $('#fwAgain').addEventListener('click', function () { if (attached) { again(attached); } });
+                $('#fwBig').addEventListener('click', function () {
+                    var c = $('#fwConsole');
+                    c.classList.toggle('big');
+                    $('#fwBig').textContent = c.classList.contains('big') ? 'Normale Ansicht' : 'Großansicht';
+                    setTimeout(refit, 50);
+                    if (term) { term.focus(); }
+                });
+                $('#fwPortShow').addEventListener('click', function () {
+                    var p = parseInt($('#fwPortInput').value, 10);
+                    if (p > 0 && p < 65536) { showWeb(p); }
+                });
+                $('#fwFrameReload').addEventListener('click', function () { var f = $('#fwFrame'); f.src = f.src; });
+                $('#fwFrameClose').addEventListener('click', function () {
+                    $('#fwFrameBox').hidden = true;
+                    $('#fwFrame').src = 'about:blank';
+                    if (attached) { post('Runs/' + attached.id + '/Web', { Port: 0 }); }
+                });
+                $('#fwAddTarget').addEventListener('click', function () { targetRow({ Name: '', Path: '' }); });
+                $('#fwAddLibraries').addEventListener('click', function () {
+                    ApiClient.getVirtualFolders().then(function (folders) {
+                        var have = readTargets().map(function (t) { return t.Path; });
+                        page.querySelectorAll('#fwTargets .fwTargetRow').forEach(function (row) {
+                            if (!row.querySelector('.fwTPath').value.trim()) { row.remove(); }
+                        });
+                        folders.forEach(function (f) {
+                            (f.Locations || []).forEach(function (loc, i) {
+                                if (have.indexOf(loc) < 0) { targetRow({ Name: f.Name + ((f.Locations || []).length > 1 ? ' ' + (i + 1) : ''), Path: loc }); have.push(loc); }
+                            });
+                        });
+                    });
+                });
+                $('#fwSettingsTab').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                        c.ToolsFolder = $('#fwToolsFolder').value.trim();
+                        c.Targets = readTargets();
+                        c.ScanLibraryAfterRun = $('#fwScan').checked;
+                        return ApiClient.updatePluginConfiguration(pluginId, c);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                        return loadTools();
+                    }, function () { Dashboard.hideLoadingMsg(); });
+                    return false;
+                });
+
+                function onShow() {
+                    if (visible) { return; }
+                    visible = true;
+                    loadTools();
+                    loadRuns();
+                    loadAssets().then(function () { if (attached) { attach(attached); } }, function () {
+                        $('#fwStartError').textContent = 'Die Konsole (xterm.js) konnte nicht geladen werden.';
+                    });
+                    timers.push(setInterval(loadRuns, 4000));
+                    timers.push(setInterval(pollPorts, 3000));
+                }
+                function onHide() {
+                    visible = false;
+                    attachGen++;
+                    timers.forEach(clearInterval);
+                    timers = [];
+                }
+                page.addEventListener('pageshow', onShow);
+                page.addEventListener('viewshow', onShow);
+                page.addEventListener('pagehide', onHide);
+                page.addEventListener('viewhide', onHide);
+            })();
+        </script>
+    </div>
+</body>
+</html>

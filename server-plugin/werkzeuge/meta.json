@@ -1,0 +1,18 @@
+{
+    "category":  "General",
+    "changelog":  "Erste Version: Programme und Skripte aus einem Werkzeug-Ordner im Dashboard starten, mit Konsole im Browser, Zielordnern und durchgereichter Weboberfläche.",
+    "description":  "Runs programs and scripts from a tools folder on the server and shows their console (and their own web interface) in the Jellyfin dashboard. Admins only.",
+    "guid":  "566f323a-8487-478a-87fa-44afea21cdef",
+    "name":  "Flimmer Werkzeuge",
+    "overview":  "Programme und Skripte auf dem Server aus dem Dashboard starten",
+    "owner":  "ErikEdits",
+    "targetAbi":  "12.4.0.0",
+    "timestamp":  "2026-12-31T01:48:59Z",
+    "version":  "1.0.0.0",
+    "status":  "Active",
+    "autoUpdate":  true,
+    "assemblies":  [
+                       "Jellyfin.Plugin.FlimmerTools.dll"
+                   ],
+    "imagePath":  "thumb.png"
+}

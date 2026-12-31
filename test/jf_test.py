@@ -36,6 +36,7 @@ JF_DIR = r"C:\Program Files\Jellyfin\Server"
 JF_EXE = os.path.join(JF_DIR, "jellyfin.exe")
 PLUGIN_DIR = os.path.join(ROOT, "server-plugin")
 PLUGIN_DLL = os.path.join(PLUGIN_DIR, "Jellyfin.Plugin.Flimmer", "bin", "Release", "net10.0", "Jellyfin.Plugin.Flimmer.dll")
+TOOLS_DLL = os.path.join(PLUGIN_DIR, "Jellyfin.Plugin.FlimmerTools", "bin", "Release", "net10.0", "Jellyfin.Plugin.FlimmerTools.dll")
 AUTH_HEADER = 'MediaBrowser Client="FlimmerTest", Device="test", DeviceId="flimmer-test-harness", Version="1.0"'
 
 NETWORK_XML = f"""<?xml version="1.0" encoding="utf-8"?>
@@ -67,6 +68,13 @@ def copy_plugin():
     shutil.copy2(os.path.join(PLUGIN_DIR, "meta.json"), plugdir)
     shutil.copy2(os.path.join(PLUGIN_DIR, "thumb.png"), plugdir)
     print("plugin copied to", plugdir)
+    if os.path.exists(TOOLS_DLL):  # Flimmer Werkzeuge (second plugin)
+        tooldir = os.path.join(dirs()["data"], "plugins", "Flimmer Werkzeuge_1.0.0.0")
+        os.makedirs(tooldir, exist_ok=True)
+        shutil.copy2(TOOLS_DLL, tooldir)
+        shutil.copy2(os.path.join(PLUGIN_DIR, "werkzeuge", "meta.json"), tooldir)
+        shutil.copy2(os.path.join(PLUGIN_DIR, "werkzeuge", "thumb.png"), tooldir)
+        print("plugin copied to", tooldir)
 
 
 def setup():

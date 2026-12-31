@@ -4,6 +4,8 @@ Flimmer ist ein Windows-Programm (WPF, .NET 10) für einen bestehenden Jellyfin-
 Es gibt keinen eigenen Server: Du meldest dich mit deinem Jellyfin-Konto an, per Benutzername/Passwort oder Quick Connect.
 Zusätzlich gibt es das Server-Plugin **Flimmer Companion**. Es liefert Trailer aus offiziellen Quellen,
 den Kalender (TMDb), Statistiken, Discord-Bilder und den Abgleich von Einstellungen und Offline-Wiedergaben.
+Das zweite Plugin **Flimmer Werkzeuge** startet eigene Programme und Skripte (z. B. einen Downloader) direkt im
+Jellyfin-Dashboard, mit Konsole im Browser und Zielordner, siehe [server-plugin/werkzeuge](server-plugin/werkzeuge/README.md).
 
 Anleitungen, Einstellungen, Tasten und Hilfe bei Problemen stehen im **[Wiki](https://github.com/ErikEdits/Flimmer/wiki)**.
 
@@ -99,19 +101,29 @@ dann `dotnet build -c Release` in `client\Flimmer`. Den Installer baut `installe
 
 Unter *Einstellungen → Info* siehst du, ob das Plugin erkannt wurde („Flimmer Companion 1.0.0.0 ✓“).
 
+### Zusatz: Plugin „Flimmer Werkzeuge“ (freiwillig, nur für Admins)
+
+Im selben Katalog gibt es **Flimmer Werkzeuge**. Damit legst du Programme und Skripte (`.sh`, `.py`, `.ps1`,
+Programme, …) in einen Ordner auf dem Server und startest sie im Dashboard unter **Werkzeuge**:
+mit Zielordner, Eingabe und einer echten Konsole im Browser. Öffnet ein Programm eine eigene Weboberfläche,
+zeigt das Plugin sie über Jellyfin an, ohne dass du einen Port freigibst.
+Für den Flimmer-Client wird es nicht gebraucht. Anleitung: [server-plugin/werkzeuge/README.md](server-plugin/werkzeuge/README.md)
+und im [Wiki](https://github.com/ErikEdits/Flimmer/wiki/Plugin-Flimmer-Werkzeuge).
+
 ## Ordner
 
 | Ordner | Inhalt |
 |---|---|
 | `client\Flimmer` | der Windows-Client |
 | `client\third_party\mpv` | `libmpv-2.dll` (Player, shinchiro-Build 20261210, 123 MB – nicht ins Git) |
-| `server-plugin` | Jellyfin-Plugin „Flimmer Companion“ + `manifest.json` fürs Repository |
+| `server-plugin` | Jellyfin-Plugins „Flimmer Companion“ und „Flimmer Werkzeuge“ (`Jellyfin.Plugin.FlimmerTools`) + `manifest.json` fürs Repository |
 | `test` | eigener Test-Jellyfin (Port 8198) + Testvideos + Selbsttests |
 
 ## Lizenz
 
 Der Code steht unter der MIT-Lizenz (siehe `LICENSE`).
 `libmpv-2.dll` wird nicht mitgeliefert, sie hat ihre eigene Lizenz (mpv: GPL/LGPL).
+Das Plugin „Flimmer Werkzeuge“ enthält [xterm.js](https://github.com/xtermjs/xterm.js) (MIT).
 Zum Bauen lädst du sie von <https://github.com/shinchiro/mpv-winbuild-cmake/releases> (`mpv-dev-x86_64-*.7z`)
 und legst sie nach `client\third_party\mpv\libmpv-2.dll`.
 

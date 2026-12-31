@@ -21,6 +21,9 @@ mit dem Plugin kommen diese Funktionen dazu:
 
 Gebaut für **Jellyfin 12.4.0** (.NET 10).
 
+> Das zweite Plugin in diesem Ordner, **Flimmer Werkzeuge** (`Jellyfin.Plugin.FlimmerTools`), hat eine eigene
+> Anleitung: [werkzeuge/README.md](werkzeuge/README.md).
+
 ## Installieren über das Plugin-Repository (empfohlen)
 
 1. Jellyfin-Dashboard → **Plugins** → **Repositories** (bzw. *Kataloge*) → **+**
@@ -95,6 +98,9 @@ Braucht das .NET-10-SDK. Die Jellyfin-DLLs werden direkt aus `C:\Program Files\J
 - baut die DLL (Release),
 - packt `dist\flimmer-companion_<version>.zip` (DLL + `meta.json`),
 - berechnet die MD5-Prüfsumme und trägt Version, Prüfsumme und Download-Adresse in `manifest.json` ein.
+
+Für das Plugin „Flimmer Werkzeuge“: `build.ps1 -Plugin werkzeuge` (Tag `werkzeuge-v<version>`, ZIP `flimmer-werkzeuge_<version>.zip`).
+Das Skript lässt die anderen Pakete in `manifest.json` unverändert.
 
 Neue Version: `build.ps1 -Version 1.0.1.0 -Changelog "Was neu ist"`. Danach auf GitHub ein Release mit dem Tag
 `plugin-v1.0.1.0` anlegen, die ZIP-Datei anhängen und `manifest.json` committen und pushen.
