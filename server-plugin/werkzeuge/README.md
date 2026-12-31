@@ -37,6 +37,7 @@ Danach steht links im Dashboard der Eintrag **Werkzeuge**.
 |---|---|
 | Werkzeug-Ordner | Hier liegen die Programme und Skripte. Lässt du das Feld leer, wird der Standardordner im Jellyfin-Datenordner benutzt. Unter Linux ist das meist `/var/lib/jellyfin/data/flimmer-werkzeuge`. Der genaue Pfad steht unter dem Feld. |
 | Zielordner | Hier dürfen die Programme laufen und Dateien ablegen. Jeder Zielordner hat einen Namen und einen Pfad, so wie der Server ihn sieht. **Ordner der Bibliotheken übernehmen** trägt die Ordner deiner Bibliotheken ein. |
+| Auffangordner | Speichert ein Programm in seinen eigenen Download-Ordner, verschiebt das Plugin die neuen Dateien nach dem Lauf in den Zielordner (siehe unten). |
 | Bibliothek nach dem Lauf scannen | Liegt der Zielordner in einer Bibliothek, sucht Jellyfin nach dem Lauf nach neuen Dateien. |
 
 ### Dateien hochladen (Linux)
@@ -90,6 +91,24 @@ Ein Beispiel ist ein Linux-Programm auf einem Windows-Server. Nach dem Hochladen
   **Anzeigen**, **Stoppen**, **Nochmal** starten oder **Entfernen**.
 - Läufe laufen weiter, wenn du die Seite schließt. Ein Neustart von Jellyfin beendet sie.
 - **Großansicht** macht die Konsole groß.
+
+## Auffangordner (ab 1.0.2)
+
+Manche Programme speichern nicht im Zielordner, sondern immer in ihrem eigenen Download-Ordner.
+Unter Linux ist das meist `/var/lib/jellyfin/Downloads`, der Download-Ordner des Benutzers `jellyfin`.
+Was dort während eines Laufs neu dazukommt, verschiebt das Plugin nach dem Lauf in den gewählten Zielordner.
+
+- Unterordner bleiben erhalten. Gibt es eine Datei im Zielordner schon, bekommt die neue ein „(2)“ an den Namen.
+- Das klappt auch zwischen zwei Platten, z. B. von `/var/lib/...` nach `/mnt/...`.
+- Unfertige Dateien (`.part`, `.tmp`, `.ytdl` …) und Dateien, die vor dem Lauf schon da waren, bleiben liegen.
+- Gestoppte Läufe verschieben nichts.
+- In der Konsole steht, welche Dateien verschoben wurden. Danach wird wie gewohnt die Bibliothek gescannt.
+- Läuft noch ein anderes Programm, wartet das Plugin kurz. Dateien, in die noch geschrieben wird, bleiben für das andere Programm liegen.
+
+Einstellen kannst du das unter **Einstellungen → Auffangordner**: an- und abschalten und einen anderen Ordner eintragen.
+Unter Windows gibt es keine Vorgabe, weil Jellyfin dort oft unter deinem eigenen Konto läuft und sonst deine
+Browser-Downloads verschoben würden. Dort trägst du den Ordner selbst ein.
+Programme bekommen den Auffangordner in der Umgebungsvariable `FLIMMER_AUFFANG`.
 
 ## ffmpeg
 

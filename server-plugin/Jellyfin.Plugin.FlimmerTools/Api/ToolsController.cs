@@ -99,6 +99,8 @@ public class ToolsController : ControllerBase
             version = typeof(Plugin).Assembly.GetName().Version?.ToString(),
             ffmpeg = ffmpegPath,
             ffmpegSource,
+            catchFolder = CatchFolderMover.Effective(cfg),
+            defaultCatchFolder = CatchFolderMover.DefaultPath(),
             tools,
             targets
         });

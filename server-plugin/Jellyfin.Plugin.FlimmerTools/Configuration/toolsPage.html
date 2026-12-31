@@ -144,6 +144,20 @@
                         <button type="button" class="fwSmall" id="fwAddLibraries">Ordner der Bibliotheken übernehmen</button>
                     </div>
 
+                    <h3>Auffangordner</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="fwUseCatch" />
+                            <span>Dateien aus dem Auffangordner in den Zielordner verschieben</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Manche Programme speichern nicht im Zielordner, sondern in ihrem eigenen Download-Ordner. Was dort während eines Laufs neu dazukommt, verschiebt das Plugin nach dem Lauf in den Zielordner (auch auf eine andere Platte). Unfertige Dateien (.part, .tmp …) bleiben liegen, gestoppte Läufe verschieben nichts.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="fwCatchFolder">Auffangordner</label>
+                        <input is="emby-input" id="fwCatchFolder" type="text" autocomplete="off" />
+                        <div class="fieldDescription" id="fwCatchHelp"></div>
+                    </div>
+
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label>
                             <input is="emby-checkbox" type="checkbox" id="fwScan" />
@@ -357,6 +371,9 @@
                             ? 'ffmpeg für die Programme: ' + r.ffmpeg + (r.ffmpegSource === 'jellyfin' ? ' (von Jellyfin)' : '')
                             : 'Kein ffmpeg gefunden – Programme wie yt-dlp brauchen es zum Zusammenfügen.';
                         $('#fwToolsFolderHelp').textContent = 'Hier legst du Programme und Skripte ab (z. B. per FileZilla). Leer lassen = Standardordner ' + r.defaultFolder + '.';
+                        $('#fwCatchHelp').textContent = r.defaultCatchFolder
+                            ? 'Leer lassen = Download-Ordner des Jellyfin-Benutzers: ' + r.defaultCatchFolder + '.'
+                            : 'Unter Windows gibt es keine Vorgabe, weil Jellyfin dort oft unter deinem eigenen Konto läuft und sonst deine Browser-Downloads verschoben würden. Trag den Ordner ein, in den deine Programme speichern.';
                     });
                 }
 
@@ -503,6 +520,8 @@
                     return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
                         $('#fwToolsFolder').value = c.ToolsFolder || '';
                         $('#fwScan').checked = c.ScanLibraryAfterRun !== false;
+                        $('#fwUseCatch').checked = c.UseCatchFolder !== false;
+                        $('#fwCatchFolder').value = c.CatchFolder || '';
                         $('#fwTargets').textContent = '';
                         (c.Targets || []).forEach(targetRow);
                         if (!(c.Targets || []).length) { targetRow({ Name: '', Path: '' }); }
@@ -566,6 +585,8 @@
                         c.ToolsFolder = $('#fwToolsFolder').value.trim();
                         c.Targets = readTargets();
                         c.ScanLibraryAfterRun = $('#fwScan').checked;
+                        c.UseCatchFolder = $('#fwUseCatch').checked;
+                        c.CatchFolder = $('#fwCatchFolder').value.trim();
                         return ApiClient.updatePluginConfiguration(pluginId, c);
                     }).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);

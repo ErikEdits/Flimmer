@@ -60,6 +60,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/ErikEdits/Flimmer/main/server-plugin/werkzeuge/thumb.png",
         "versions":  [
                          {
+                             "version":  "1.0.2.0",
+                             "changelog":  "Neu: Auffangordner. Speichert ein Programm in seinen eigenen Download-Ordner (z. B. /var/lib/jellyfin/Downloads), verschiebt das Plugin die neuen Dateien nach dem Lauf in den Zielordner, auch auf eine andere Platte. Unfertige Dateien und gestoppte Läufe bleiben unangetastet. Einstellbar unter Einstellungen → Auffangordner.",
+                             "targetAbi":  "12.4.0.0",
+                             "sourceUrl":  "https://github.com/ErikEdits/Flimmer/releases/download/werkzeuge-v1.0.2.0/flimmer-werkzeuge_1.0.2.0.zip",
+                             "checksum":  "c66f246b727bd2138bb0d238fc3e86d5",
+                             "timestamp":  "2026-12-31T02:27:12Z"
+                         },
+                         {
                              "version":  "1.0.1.0",
                              "changelog":  "Programme finden jetzt Jellyfins eigenes ffmpeg (z. B. yt-dlp zum Zusammenfügen von Bild und Ton), ohne dass ffmpeg extra installiert werden muss. Ein auf dem Server installiertes ffmpeg hat Vorrang. Neu: Umgebungsvariablen FLIMMER_FFMPEG und FLIMMER_FFPROBE, Anzeige des benutzten ffmpeg auf der Seite.",
                              "targetAbi":  "12.4.0.0",

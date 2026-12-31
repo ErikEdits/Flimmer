@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS_SRC = os.path.join(HERE, "werkzeuge")
 TOOLS_DIR = os.path.join(jf.DATA, "data", "data", "flimmer-werkzeuge")  # Jellyfin DataPath = <datadir>/data
 TARGET = os.path.join(jf.DATA, "werkzeuge-ziel")
+CATCH = os.path.join(jf.DATA, "werkzeuge-auffang")
 
 results = []
 
@@ -137,6 +138,9 @@ def main():
     # fresh tools folder and target folder
     shutil.rmtree(TOOLS_DIR, ignore_errors=True)
     shutil.rmtree(TARGET, ignore_errors=True)
+    shutil.rmtree(CATCH, ignore_errors=True)
+    os.makedirs(CATCH)
+    open(os.path.join(CATCH, "alt.txt"), "w").write("war schon vorher da")
     os.makedirs(TOOLS_DIR)
     for f in os.listdir(TOOLS_SRC):
         shutil.copy2(os.path.join(TOOLS_SRC, f), TOOLS_DIR)
@@ -146,6 +150,8 @@ def main():
     cfg["ToolsFolder"] = ""
     cfg["Targets"] = [{"Name": "Test-Ziel", "Path": TARGET}]
     cfg["ScanLibraryAfterRun"] = True
+    cfg["UseCatchFolder"] = True
+    cfg["CatchFolder"] = CATCH  # never the default: on this PC that would be a real Downloads folder
     jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
 
     # access rules
@@ -159,7 +165,7 @@ def main():
     tools = jf.req("GET", "/FlimmerTools/Tools", token=admin)
     by = {t["id"]: t for t in tools["tools"]}
     check("tools folder is the default", tools["folder"].lower() == TOOLS_DIR.lower(), tools["folder"])
-    check("tools found", {"hallo.bat", "frage.py", "menue.ps1", "webui.py", "ffmpeg-check.py"} <= set(by), sorted(by))
+    check("tools found", {"hallo.bat", "frage.py", "menue.ps1", "webui.py", "ffmpeg-check.py", "speichern.py"} <= set(by), sorted(by))
     check("notes and hidden files ignored", "notiz.txt" not in by and ".versteckt.py" not in by)
     check("kinds", by["hallo.bat"]["kind"] == "Batch-Datei" and by["frage.py"]["kind"] == "Python-Skript" and by["menue.ps1"]["kind"] == "PowerShell-Skript",
           [(k, v["kind"]) for k, v in by.items()])
@@ -255,6 +261,50 @@ def main():
         check("ffmpeg: Jellyfin's folder at the end of PATH", got.get("PATH_LAST", "").rstrip("\\").lower() == jf.JF_DIR.rstrip("\\").lower(), got.get("PATH_LAST"))
     check("ffmpeg: it runs", got.get("RUNS", "").startswith("ffmpeg version"), got.get("RUNS"))
     print("     (ffmpeg source on this server:", info.get("ffmpegSource"), ")")
+
+    # 6) catch folder: files a program saves into its own folder are moved into the target folder
+    info = jf.req("GET", "/FlimmerTools/Tools", token=admin)
+    check("catch: folder in use", (info.get("catchFolder") or "").lower() == CATCH.lower(), info.get("catchFolder"))
+    check("catch: no default on Windows", info.get("defaultCatchFolder") is None, info.get("defaultCatchFolder"))
+    run = start(admin, "speichern.py", f'"{CATCH}"')
+    text, run = wait_end(admin, run["id"])
+    plain = re.sub(r"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    check("catch: files moved", os.path.isfile(os.path.join(TARGET, "Serie", "Folge 1.mkv")) and os.path.isfile(os.path.join(TARGET, "film.mp4")))
+    check("catch: console tells it", "[2 Dateien in den Zielordner verschoben]" in plain and "[1 Datei im Auffangordner gelassen" in plain, plain[-300:])
+    check("catch: run ends normally after moving", run["state"] == "done", run["state"])
+    check("catch: unfinished .part stays", os.path.isfile(os.path.join(CATCH, "halb.mp4.part")))
+    check("catch: older files stay", os.path.isfile(os.path.join(CATCH, "alt.txt")))
+    check("catch: emptied subfolder removed", not os.path.exists(os.path.join(CATCH, "Serie")))
+    run = start(admin, "speichern.py", f'"{CATCH}"')
+    wait_end(admin, run["id"])
+    check("catch: same name gets (2)", os.path.isfile(os.path.join(TARGET, "film (2).mp4")) and os.path.isfile(os.path.join(TARGET, "Serie", "Folge 1 (2).mkv")))
+    run = start(admin, "speichern.py", f'"{CATCH}" --fehler')
+    text, run = wait_end(admin, run["id"])
+    check("catch: failed run still moves", run["state"] == "failed" and os.path.isfile(os.path.join(TARGET, "kaputt.mp4")), run["state"])
+    run = start(admin, "speichern.py", f'"{CATCH}" --warten')
+    wait_for(admin, run["id"], "wartet")
+    jf.req("POST", f"/FlimmerTools/Runs/{run['id']}/Stop", token=admin)
+    text, run = wait_end(admin, run["id"])
+    check("catch: stopped run moves nothing", run["state"] == "stopped" and os.path.isfile(os.path.join(CATCH, "langsam.mp4")) and not os.path.exists(os.path.join(TARGET, "langsam.mp4")))
+    os.remove(os.path.join(CATCH, "langsam.mp4"))
+    slow = start(admin, "speichern.py", f'"{CATCH}" --warten')
+    wait_for(admin, slow["id"], "wartet")
+    run = start(admin, "speichern.py", f'"{CATCH}" --fehler')
+    text, run = wait_end(admin, run["id"])
+    plain = re.sub(r"\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    check("catch: other program still writing: its file stays", os.path.isfile(os.path.join(CATCH, "langsam.mp4")), plain[-200:])
+    check("catch: the ended program's own file is moved anyway", os.path.isfile(os.path.join(TARGET, "kaputt (2).mp4")) and "[1 Datei in den Zielordner verschoben]" in plain, plain[-250:])
+    jf.req("POST", f"/FlimmerTools/Runs/{slow['id']}/Stop", token=admin)
+    wait_end(admin, slow["id"])
+    cfg = jf.req("GET", f"/Plugins/{PLUGIN_ID}/Configuration", token=admin)
+    cfg["UseCatchFolder"] = False
+    jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
+    before = set(os.listdir(TARGET))
+    run = start(admin, "speichern.py", f'"{CATCH}"')
+    wait_end(admin, run["id"])
+    check("catch: switched off moves nothing", set(os.listdir(TARGET)) == before and os.path.isfile(os.path.join(CATCH, "film.mp4")))
+    cfg["UseCatchFolder"] = True
+    jf.req("POST", f"/Plugins/{PLUGIN_ID}/Configuration", cfg, token=admin)
 
     runs = jf.req("GET", "/FlimmerTools/Runs", token=admin)
     check("runs listed", len(runs) >= 4)

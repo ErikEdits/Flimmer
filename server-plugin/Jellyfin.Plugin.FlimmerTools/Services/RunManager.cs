@@ -69,6 +69,12 @@ public sealed class Run
 
     internal ITerminalProcess? Process { get; set; }
 
+    /// <summary>Gets or sets the catch folder watched for this run (null = none).</summary>
+    internal string? CatchPath { get; set; }
+
+    /// <summary>Gets or sets what was in the catch folder when the run started.</summary>
+    internal HashSet<string>? CatchBefore { get; set; }
+
     /// <summary>Gets the absolute offset after the last byte of output.</summary>
     public long End
     {
@@ -366,6 +372,30 @@ public sealed class RunManager : IDisposable
 
         AddFfmpeg(env);
 
+        // catch folder: programs that save into their own folder (e.g. ~/Downloads) instead of the folder they run in
+        string? catchPath = CatchFolderMover.Effective(Plugin.Instance?.Configuration);
+        HashSet<string>? catchBefore = null;
+        if (catchPath != null && !CatchFolderMover.IsInside(catchPath, targetPath))
+        {
+            try
+            {
+                catchBefore = CatchFolderMover.Snapshot(catchPath);
+                if (catchBefore == null)
+                {
+                    _logger.LogWarning("Werkzeuge: catch folder {Folder} has too many files to watch", catchPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Werkzeuge: cannot read the catch folder {Folder}", catchPath);
+            }
+        }
+
+        if (catchBefore != null)
+        {
+            env["FLIMMER_AUFFANG"] = catchPath!;
+        }
+
         var run = new Run
         {
             Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(),
@@ -374,7 +404,9 @@ public sealed class RunManager : IDisposable
             Input = input,
             TargetName = target.Name,
             TargetPath = targetPath,
-            Started = DateTime.UtcNow
+            Started = DateTime.UtcNow,
+            CatchPath = catchBefore != null ? catchPath : null,
+            CatchBefore = catchBefore
         };
 
         lock (_lock)
@@ -421,8 +453,23 @@ public sealed class RunManager : IDisposable
         }
 
         run.ExitCode = code;
+        var final = run.StopRequested ? "stopped" : code == 0 ? "done" : "failed";
+        run.Process = null; // no input or stop while files are moved
+        if (final != "stopped" && run.CatchPath != null && run.CatchBefore != null)
+        {
+            try
+            {
+                await MoveCaughtFilesAsync(run).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Werkzeuge: moving files from the catch folder failed");
+                run.AppendText("\r\n\u001b[31m[Auffangordner: " + ex.Message + "]\u001b[0m\r\n");
+            }
+        }
+
         run.Ended = DateTime.UtcNow;
-        run.State = run.StopRequested ? "stopped" : code == 0 ? "done" : "failed";
+        run.State = final;
         var text = run.State switch
         {
             "stopped" => "\r\n\u001b[33m[Gestoppt]\u001b[0m\r\n",
@@ -437,6 +484,78 @@ public sealed class RunManager : IDisposable
         {
             QueueLibraryScan(run.TargetPath);
         }
+    }
+
+    /// <summary>Moves what the program saved into the catch folder during the run into the target folder.</summary>
+    /// <param name="run">The run that just ended.</param>
+    /// <returns>A task.</returns>
+    private async Task MoveCaughtFilesAsync(Run run)
+    {
+        var folder = run.CatchPath!;
+        bool others;
+        lock (_lock)
+        {
+            others = _runs.Any(r => r != run && r.State == "running" && r.CatchPath != null
+                && string.Equals(r.CatchPath, folder, ToolScanner.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+        }
+
+        if (others)
+        {
+            // This program has ended, so its files are complete and stop changing. Files another running program
+            // is still writing keep changing: wait a moment and leave those.
+            var (all, _) = CatchFolderMover.NewFiles(folder, run.CatchBefore!, run.TargetPath, false);
+            if (all.Count > 0)
+            {
+                run.AppendText("\r\n\u001b[36m[Auffangordner: ein anderes Programm läuft noch – kurz warten, welche Dateien fertig sind …]\u001b[0m\r\n");
+                run.Wake();
+                var deadline = DateTime.UtcNow + CatchFolderMover.QuietTime + TimeSpan.FromSeconds(2);
+                while (DateTime.UtcNow < deadline && all.Any(f => File.Exists(f) && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < CatchFolderMover.QuietTime))
+                {
+                    await Task.Delay(1000).ConfigureAwait(false);
+                }
+            }
+        }
+
+        var (files, left) = CatchFolderMover.NewFiles(folder, run.CatchBefore!, run.TargetPath, others);
+        if (files.Count > 0)
+        {
+            run.AppendText("\r\n\u001b[36m[Auffangordner: " + Count(files.Count) + " in den Zielordner verschieben …]\u001b[0m\r\n");
+            run.Wake();
+        }
+
+        var moved = 0;
+        foreach (var f in files)
+        {
+            try
+            {
+                var rel = CatchFolderMover.MoveOne(f, folder, run.TargetPath);
+                moved++;
+                if (moved <= 50)
+                {
+                    run.AppendText("  " + rel + "\r\n");
+                    run.Wake();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Werkzeuge: could not move {File} into {Target}", f, run.TargetPath);
+                run.AppendText("\u001b[31m  " + Path.GetFileName(f) + ": " + ex.Message + "\u001b[0m\r\n");
+            }
+        }
+
+        CatchFolderMover.RemoveEmptyNewFolders(folder, run.CatchBefore!);
+        if (moved > 0)
+        {
+            run.AppendText("\u001b[36m[" + Count(moved) + " in den Zielordner verschoben]\u001b[0m\r\n");
+            _logger.LogInformation("Werkzeuge: moved {Count} files from {Folder} to {Target}", moved, folder, run.TargetPath);
+        }
+
+        if (left > 0)
+        {
+            run.AppendText("\u001b[33m[" + Count(left) + " im Auffangordner gelassen: noch unfertig oder von einem anderen laufenden Programm]\u001b[0m\r\n");
+        }
+
+        static string Count(int n) => n == 1 ? "1 Datei" : n + " Dateien";
     }
 
     /// <summary>Sends keyboard input to a run.</summary>
