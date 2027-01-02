@@ -1,4 +1,4 @@
-<Page x:Class="Flimmer.Views.ProfilesPage" Foreground="{StaticResource Fg}"
+<Page x:Class="Flimmer.Views.ProfilesPage" Foreground="{DynamicResource Fg}"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:core="clr-namespace:Flimmer.Core">
@@ -14,9 +14,9 @@
                         <Grid Margin="12">
                             <Button Style="{StaticResource Ghost}" Width="150" Click="Profile_Click" Tag="{Binding}" Padding="8">
                                 <StackPanel>
-                                    <Border Width="110" Height="110" CornerRadius="55" Background="{StaticResource Bg3}" ClipToBounds="True">
+                                    <Border Width="110" Height="110" CornerRadius="55" Background="{DynamicResource Bg3}" ClipToBounds="True">
                                         <Grid>
-                                            <TextBlock Text="{Binding Initial}" FontSize="44" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Accent}" />
+                                            <TextBlock Text="{Binding Initial}" FontSize="44" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
                                             <Image core:Img.Url="{Binding ImageUrl}" Stretch="UniformToFill" />
                                         </Grid>
                                     </Border>
@@ -34,7 +34,7 @@
                 <Button Content="{core:T Profiles.AddUser}" Click="AddUser_Click" Margin="6" />
                 <Button Content="{core:T Profiles.AddServer}" Click="AddServer_Click" Margin="6" />
             </StackPanel>
-            <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap" MaxWidth="500" />
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Danger}" HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap" MaxWidth="500" />
         </StackPanel>
     </Grid>
 </Page>

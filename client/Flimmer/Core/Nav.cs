@@ -18,6 +18,7 @@ public static class Nav
     public static void Go(Page page)
     {
         if (Frame == null) return;
+        page = PluginPage.MaybeReplace(page);
         Frame.Navigate(page);
         Navigated?.Invoke(page);
     }
@@ -114,11 +115,11 @@ public static class Dialogs
     public static Window? Owner => Application.Current?.MainWindow;
 
     public static void Error(string text) =>
-        MessageBox.Show(Owner!, text, "Flimmer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        MessageBox.Show(Owner!, text, Branding.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
 
     public static void Info(string text) =>
-        MessageBox.Show(Owner!, text, "Flimmer", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show(Owner!, text, Branding.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
 
     public static bool Confirm(string text) =>
-        MessageBox.Show(Owner!, text, "Flimmer", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        MessageBox.Show(Owner!, text, Branding.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 }

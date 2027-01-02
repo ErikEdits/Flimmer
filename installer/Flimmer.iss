@@ -1,6 +1,6 @@
 ; Flimmer installer (Inno Setup 6). Built by installer\build.ps1 – do not edit the version here by hand.
 #ifndef AppVersion
-  #define AppVersion "0.3.5"
+  #define AppVersion "0.4.0"
 #endif
 #define PublishDir "..\dist\publish"
 
@@ -43,6 +43,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb,*.xml"
 Source: "THIRD-PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Flimmer"; Filename: "{app}\Flimmer.exe"

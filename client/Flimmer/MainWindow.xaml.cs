@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Flimmer.Core;
+using Flimmer.Core.Plugins;
 using Flimmer.Views;
 
 namespace Flimmer;
@@ -14,6 +15,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Nav.Frame = ContentFrame;
+        PluginRegistry.Changed += t => Dispatcher.BeginInvoke(() => ApplyPlugins(t));
+        ApplyPlugins(null);
         MusicBarHost.Content = new NowPlayingBar();
         CastBarHost.Content = new CastBar();
         Core.Cast.CastSession.Changed += () =>
@@ -31,7 +34,8 @@ public partial class MainWindow : Window
 
         ContentFrame.Navigated += (_, _) =>
         {
-            BackButton.Visibility = ContentFrame.CanGoBack && ContentFrame.Content is not HomePage ? Visibility.Visible : Visibility.Collapsed;
+            var home = ContentFrame.Content is HomePage || PluginPage.ReplacedName(ContentFrame.Content) == "home";
+            BackButton.Visibility = ContentFrame.CanGoBack && !home ? Visibility.Visible : Visibility.Collapsed;
             SetDrawer(false);
             SyncNavSelection();
         };
@@ -72,6 +76,17 @@ public partial class MainWindow : Window
                 tv.Close();
                 e.Handled = true;
                 return;
+            }
+            // shortcuts of plugins (not while typing)
+            if (e.OriginalSource is not TextBox and not PasswordBox)
+            {
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (PluginRegistry.Of<PluginRegistry.Shortcut>().LastOrDefault(s => s.Key == key && s.Modifiers == Keyboard.Modifiers) is { } sc)
+                {
+                    PluginManager.Guard(sc.Owner, "shortcut " + key, sc.Run, tellUser: true);
+                    e.Handled = true;
+                    return;
+                }
             }
             // space pauses music when no text box has the focus
             if (e.Key == Key.Space && Player.MusicPlayer.IsActive && PlayerLayer.Visibility != Visibility.Visible
@@ -156,7 +171,7 @@ public partial class MainWindow : Window
         UserImage.Source = TopUserImage.Source = null;
         if (AppState.User.ImageTag != null && AppState.Api != null)
             UserImage.Source = TopUserImage.Source = await ImageCache.GetAsync(AppState.Api.UserImageUrl(AppState.User.Id, AppState.User.ImageTag), 80);
-        NavAdmin.Visibility = AppState.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        ApplyHidden();
         while (ContentFrame.CanGoBack) ContentFrame.RemoveBackEntry();
         _pagesOnline = null; // the home page below is built fresh
         OnOnlineChanged(AppState.IsOnline);
@@ -188,6 +203,24 @@ public partial class MainWindow : Window
                     if (AppState.Api != null && Find(await AppState.Api.GetViewsAsync()) is { } lib) Nav.Open(lib);
                     break;
                 case "home": Nav.Go(new HomePage()); break;
+                case "plugins": Nav.Go(new PluginsPage()); break;
+                case "plugincatalog": Nav.Go(new PluginsPage("catalog")); break;
+                case "pluginrepos": Nav.Go(new PluginsPage("repos")); break;
+                case "plugininstall": // plugininstall:<file> – installs without asking (tests)
+                    Log.Info("debug plugin install: " + (PluginsPage.InstallFile(arg, ask: false) ? "ok" : "failed"));
+                    break;
+                case "pluginrepo": // pluginrepo:<url> – adds a catalog address (tests)
+                    PluginCatalog.AddRepository(arg);
+                    break;
+                case "pluginpage": // pluginpage:<title of a plugin menu entry>
+                    if (PluginRegistry.Of<PluginRegistry.MenuEntry>().FirstOrDefault(m => m.Title.Contains(arg, StringComparison.OrdinalIgnoreCase)) is { } me) OpenPluginEntry(me);
+                    break;
+                case "pluginoff": case "pluginon": // pluginoff:<id>
+                    if (PluginManager.Find(arg) is { } pl) PluginManager.SetEnabled(pl, page.StartsWith("pluginon"));
+                    break;
+                case "pluginremove":
+                    if (PluginManager.Find(arg) is { } pr) PluginManager.Uninstall(pr);
+                    break;
                 case "downloads": Nav.Go(new DownloadsPage()); break;
                 case "settings": Nav.Go(new SettingsPage()); break;
                 case "calendar": Nav.Go(new CalendarPage()); break;
@@ -312,9 +345,88 @@ public partial class MainWindow : Window
         _ = DownloadManager.AutoDownloadNextAsync();
         NewEpisodeWatcher.Start();
         StartPodcastChecks();
+        if (!_pluginUpdatesChecked)
+        {
+            _pluginUpdatesChecked = true;
+            _ = PluginCatalog.CheckUpdatesQuietlyAsync();
+        }
         ServerSocket.Start();
         DiscordRpc.Warmup();
         OtherDevicePresence.Start();
+    }
+
+    private static bool _pluginUpdatesChecked;
+
+    // ------------------------------------------------------------ plugins
+
+    private void ApplyPlugins(Type? t)
+    {
+        if (t == null || t == typeof(PluginRegistry.MenuEntry)) BuildPluginNav();
+        if (t == null || t == typeof(PluginRegistry.Button)) BuildTopPluginButtons();
+        if (t == null || t == typeof(PluginRegistry.Hidden)) ApplyHidden();
+        if (t == null || t == typeof(PluginRegistry.Logo)) ApplyLogo();
+    }
+
+    private void BuildPluginNav()
+    {
+        PluginNav.Children.Clear();
+        var entries = PluginRegistry.Of<PluginRegistry.MenuEntry>();
+        PluginNavHeader.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var me in entries)
+        {
+            var entry = me;
+            var rb = new RadioButton { Style = (Style)FindResource("Nav"), GroupName = "nav", Content = NavContent(string.IsNullOrEmpty(me.Icon) ? "\uEA86" : me.Icon, me.Title), Tag = me };
+            rb.Click += (_, _) => OpenPluginEntry(entry);
+            PluginNav.Children.Add(rb);
+        }
+    }
+
+    private static void OpenPluginEntry(PluginRegistry.MenuEntry me)
+    {
+        var el = PluginManager.Guard<FrameworkElement?>(me.Owner, "menu entry " + me.Title, () => me.Create(), null, tellUser: true);
+        if (el != null) Nav.Go(PluginPage.Wrap(el, me.Title, me.Owner));
+    }
+
+    private void BuildTopPluginButtons()
+    {
+        TopPluginButtons.Children.Clear();
+        foreach (var b in PluginRegistry.Of<PluginRegistry.Button>().Where(b => !b.InPlayer))
+        {
+            var reg = b;
+            var btn = new Button { Style = (Style)FindResource("Icon"), Content = b.Icon, ToolTip = string.IsNullOrEmpty(b.ToolTip) ? null : b.ToolTip };
+            btn.Click += (_, _) => PluginManager.Guard(reg.Owner, "top bar button", () => reg.Click(btn), tellUser: true);
+            TopPluginButtons.Children.Add(btn);
+        }
+    }
+
+    private void ApplyHidden()
+    {
+        void Set(UIElement el, string name, bool onlineOnly = false) => el.Visibility = PluginRegistry.IsHidden(name) ? Visibility.Collapsed : Visibility.Visible;
+        Set(NavHome, "menu.home");
+        Set(NavSearch, "menu.search");
+        Set(LibraryNav, "menu.libraries");
+        Set(LibraryNavHeader, "menu.libraries");
+        Set(NavFavorites, "menu.favorites");
+        Set(NavHistory, "menu.history");
+        Set(NavCalendar, "menu.calendar");
+        Set(NavPodcasts, "menu.podcasts");
+        Set(NavSync, "menu.sync");
+        Set(NavDownloads, "menu.downloads");
+        Set(NavStats, "menu.stats");
+        NavAdmin.Visibility = AppState.IsAdmin && !PluginRegistry.IsHidden("menu.admin") ? Visibility.Visible : Visibility.Collapsed;
+        Set(TopSearch, "topbar.search");
+        Set(TopCast, "topbar.cast");
+        Set(TopDownloads, "topbar.downloads");
+    }
+
+    private System.Windows.Media.ImageSource? _defaultLogo;
+
+    private void ApplyLogo()
+    {
+        _defaultLogo ??= LogoImage.Source;
+        var logos = PluginRegistry.Of<PluginRegistry.Logo>();
+        LogoText.Text = logos.LastOrDefault(l => l.Text != null)?.Text ?? Branding.AppName;
+        LogoImage.Source = logos.LastOrDefault(l => l.Image != null)?.Image ?? _defaultLogo;
     }
 
     /// <summary>Live connection: watching together and remote control from other Jellyfin apps.</summary>
@@ -433,8 +545,21 @@ public partial class MainWindow : Window
 
     private void SyncNavSelection()
     {
+        switch (PluginPage.ReplacedName(ContentFrame.Content))
+        {
+            case "home": NavHome.IsChecked = true; return;
+            case "search": NavSearch.IsChecked = true; return;
+            case "favorites": NavFavorites.IsChecked = true; return;
+            case "history": NavHistory.IsChecked = true; return;
+            case "calendar": NavCalendar.IsChecked = true; return;
+            case "podcasts": NavPodcasts.IsChecked = true; return;
+            case "sync": NavSync.IsChecked = true; return;
+            case "downloads": NavDownloads.IsChecked = true; return;
+            case "stats": NavStats.IsChecked = true; return;
+        }
         switch (ContentFrame.Content)
         {
+            case PluginsPage: NavPlugins.IsChecked = true; break;
             case HomePage: NavHome.IsChecked = true; break;
             case SearchPage: NavSearch.IsChecked = true; break;
             case DownloadsPage: NavDownloads.IsChecked = true; break;
@@ -487,6 +612,7 @@ public partial class MainWindow : Window
     private void NavStats_Click(object s, RoutedEventArgs e) => Nav.Go(new StatsPage());
     private void NavAdmin_Click(object s, RoutedEventArgs e) => Nav.Go(new AdminPage());
     private void NavSettings_Click(object s, RoutedEventArgs e) => Nav.Go(new SettingsPage());
+    private void NavPlugins_Click(object s, RoutedEventArgs e) => Nav.Go(new PluginsPage());
     private void Back_Click(object s, RoutedEventArgs e) => Nav.Back();
     private async void Retry_Click(object s, RoutedEventArgs e)
     {
@@ -528,6 +654,7 @@ public partial class MainWindow : Window
         m.Items.Add(new MenuItem { Header = $"{AppState.User?.Name} · {(AppState.IsOnline ? Loc.T("Online") : Loc.T("Offline"))}", IsEnabled = false });
         m.Items.Add(new Separator());
         Item(Loc.T("Nav.Settings"), "\uE713", () => Nav.Go(new SettingsPage()));
+        Item(Loc.T("Nav.Plugins"), "\uEA86", () => Nav.Go(new PluginsPage()));
         if (AppState.IsAdmin) Item(Loc.T("Nav.Admin"), "\uE7EF", () => Nav.Go(new AdminPage()));
         Item(Loc.T("Nav.TvMode"), "\uE7F4", ToggleTvMode);
         Item(Loc.T("Nav.SwitchUser"), "\uE748", AppState.SwitchUser);
@@ -566,7 +693,7 @@ public partial class MainWindow : Window
         PlayerLayer.Children.Clear();
         PlayerLayer.Visibility = Visibility.Collapsed;
         SetPlayerMini(false);
-        Title = "Flimmer";
+        Title = Branding.AppName;
         TaskbarItemInfo = null;
         Activate();
     }

@@ -8,7 +8,7 @@ namespace Flimmer.Core;
 /// <summary>Checks GitHub releases (ErikEdits/Flimmer) for a newer client and runs its installer.</summary>
 public static class Updater
 {
-    private const string Repo = "ErikEdits/Flimmer";
+    private const string Repo = Branding.UpdateRepo;
 
     public static async Task CheckAsync(bool interactive)
     {
@@ -29,11 +29,11 @@ public static class Updater
             foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
             {
                 var name = a.GetProperty("name").GetString() ?? "";
-                if (name.StartsWith("Flimmer-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                if (name.StartsWith(Branding.AppName + "-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     setupUrl = a.GetProperty("browser_download_url").GetString();
             }
             if (setupUrl == null || !Dialogs.Confirm(string.Format(Loc.T("Update.Available"), tag))) return;
-            var file = Path.Combine(Path.GetTempPath(), $"Flimmer-Setup-{ver}.exe");
+            var file = Path.Combine(Path.GetTempPath(), $"{Branding.AppName}-Setup-{ver}.exe");
             await File.WriteAllBytesAsync(file, await http.GetByteArrayAsync(setupUrl));
             Process.Start(new ProcessStartInfo(file, "/SILENT /CLOSEAPPLICATIONS") { UseShellExecute = true });
             App.Quit();

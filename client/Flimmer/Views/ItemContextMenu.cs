@@ -63,6 +63,7 @@ public static class ItemContextMenu
                 else
                     Add(Loc.T("Menu.Download"), async () => await ItemActions.DownloadAsync(item), online);
             }
+            AddPluginActions(m, item);
             return m;
         }
         if (item.IsPlayable || item.IsSeries)
@@ -92,7 +93,26 @@ public static class ItemContextMenu
             else
                 Add(Loc.T("Menu.RemoveDownload"), () => { DownloadManager.Remove(item.Id); changed?.Invoke(); });
         }
+        AddPluginActions(m, item);
         return m;
+    }
+
+    /// <summary>Entries that plugins added (IPluginUi.AddItemAction).</summary>
+    private static void AddPluginActions(ContextMenu m, BaseItem item)
+    {
+        var actions = Core.Plugins.PluginRegistry.Of<Core.Plugins.PluginRegistry.ItemAction>();
+        if (actions.Count == 0) return;
+        var mi = Core.Plugins.PluginHost.ToMediaItem(item);
+        var shown = actions.Where(a => a.ShowFor == null || Core.Plugins.PluginManager.Guard(a.Owner, "AddItemAction showFor", () => a.ShowFor(mi), false)).ToList();
+        if (shown.Count == 0) return;
+        m.Items.Add(new Separator());
+        foreach (var a in shown)
+        {
+            var action = a;
+            var entry = new MenuItem { Header = a.Title };
+            entry.Click += async (_, _) => await Core.Plugins.PluginManager.GuardAsync(action.Owner, "item action " + action.Title, () => action.Run(mi), tellUser: true);
+            m.Items.Add(entry);
+        }
     }
 }
 

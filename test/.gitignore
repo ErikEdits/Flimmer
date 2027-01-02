@@ -3,3 +3,8 @@ media/
 test-user.json
 __pycache__/
 fakecast-*.pem
+plugin-home/
+plugin-pakete/
+plugins/*/bin/
+plugins/*/obj/
+plugin-ui-home/

@@ -11,13 +11,13 @@ public static class Paths
     // FLIMMER_HOME lets tests run with a throw-away profile.
     public static string Root { get; } = Environment.GetEnvironmentVariable("FLIMMER_HOME") is { Length: > 0 } h
         ? h
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Flimmer");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Branding.AppName);
 
     public static string Cache => Ensure(Path.Combine(Root, "cache"));
     public static string ImageCache => Ensure(Path.Combine(Cache, "images"));
     public static string Logs => Ensure(Path.Combine(Root, "logs"));
     public static string Offline => Ensure(Path.Combine(Root, "offline"));
-    public static string DefaultDownloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Flimmer");
+    public static string DefaultDownloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), Branding.AppName);
     public static string SettingsFile => Path.Combine(Ensure(Root), "settings.json");
     public static string ServersFile => Path.Combine(Ensure(Root), "servers.json");
 

@@ -1,4 +1,4 @@
-<Page x:Class="Flimmer.Views.HomePage" Foreground="{StaticResource Fg}"
+<Page x:Class="Flimmer.Views.HomePage" Foreground="{DynamicResource Fg}"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:core="clr-namespace:Flimmer.Core">
@@ -25,7 +25,7 @@
                     </Rectangle.Fill>
                 </Rectangle>
                 <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,40" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock x:Name="HeroTag" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock x:Name="HeroTag" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <TextBlock x:Name="HeroTitle" Style="{StaticResource H1}" FontSize="38" />
                     <TextBlock x:Name="HeroMeta" Style="{StaticResource Muted}" Margin="0,6,0,0" />
                     <TextBlock x:Name="HeroOverview" Style="{StaticResource Muted}" Margin="0,10,0,0" MaxHeight="72" TextTrimming="WordEllipsis" />

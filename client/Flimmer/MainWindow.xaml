@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:Flimmer.Core"
-        Title="Flimmer" Width="1400" Height="860" MinWidth="900" MinHeight="560"
-        Background="{StaticResource Bg0}" Foreground="{StaticResource Fg}"
+        Title="{x:Static core:Branding.AppName}" Width="1400" Height="860" MinWidth="900" MinHeight="560"
+        Background="{DynamicResource Bg0}" Foreground="{DynamicResource Fg}"
         Icon="Assets/flimmer.ico" WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Grid>
@@ -14,40 +14,41 @@
         </Grid.RowDefinitions>
 
         <!-- Top bar (like Jellyfin): menu, back, logo … search, cast, downloads, user -->
-        <Border x:Name="TopBar" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Height="56" Panel.ZIndex="20">
+        <Border x:Name="TopBar" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="56" Panel.ZIndex="20">
             <DockPanel Margin="8,0,12,0">
                 <Button x:Name="MenuButton" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE700;" Click="Menu_Click" ToolTip="{core:T Nav.Menu}" />
                 <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE72B;" Click="Back_Click" ToolTip="{core:T Nav.Back}" Visibility="Collapsed" />
                 <Button DockPanel.Dock="Left" Style="{StaticResource Ghost}" Click="NavHome_Click" Padding="8,4" Margin="4,0,0,0" ToolTip="{core:T Nav.Home}">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="Assets/flimmer.png" Width="26" Height="26" />
-                        <TextBlock Text="Flimmer" FontSize="19" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        <Image x:Name="LogoImage" Source="Assets/flimmer.png" Width="26" Height="26" />
+                        <TextBlock x:Name="LogoText" Text="Flimmer" FontSize="19" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
 
                 <Button x:Name="TopUserButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="4" Margin="6,0,0,0" Click="TopUser_Click">
                     <Grid>
-                        <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{StaticResource Bg3}">
+                        <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{DynamicResource Bg3}">
                             <Grid>
                                 <TextBlock x:Name="TopUserInitial" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
                                 <Image x:Name="TopUserImage" Stretch="UniformToFill" />
                             </Grid>
                         </Border>
-                        <Ellipse x:Name="TopOnlineDot" Width="11" Height="11" Fill="{StaticResource Success}" Stroke="{StaticResource Bg1}" StrokeThickness="2"
+                        <Ellipse x:Name="TopOnlineDot" Width="11" Height="11" Fill="{DynamicResource Success}" Stroke="{DynamicResource Bg1}" StrokeThickness="2"
                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                     </Grid>
                 </Button>
                 <Button x:Name="TopDownloads" DockPanel.Dock="Right" Style="{StaticResource Icon}" Click="NavDownloads_Click" ToolTip="{core:T Nav.Downloads}">
                     <Grid>
                         <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border x:Name="TopDownloadBadgeBox" Background="{StaticResource Teal}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
+                        <Border x:Name="TopDownloadBadgeBox" Background="{DynamicResource Teal}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0" Visibility="Collapsed">
-                            <TextBlock x:Name="TopDownloadBadge" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Bg0}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TopDownloadBadge" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource Bg0}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
                 </Button>
                 <Button x:Name="TopCast" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xEC15;" Click="Cast_Click" ToolTip="{core:T Cast.Title}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE721;" Click="NavSearch_Click" ToolTip="{core:T Nav.Search}" />
+                <Button x:Name="TopSearch" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE721;" Click="NavSearch_Click" ToolTip="{core:T Nav.Search}" />
+                <StackPanel x:Name="TopPluginButtons" DockPanel.Dock="Right" Orientation="Horizontal" />
                 <TextBlock x:Name="TopSyncText" DockPanel.Dock="Right" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="0,0,10,0" />
                 <Border />
             </DockPanel>
@@ -58,17 +59,17 @@
 
         <!-- Sidebar -->
         <Border x:Name="Sidebar" Grid.Row="1" Width="280" HorizontalAlignment="Left" Visibility="Collapsed" Panel.ZIndex="50"
-                Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
             <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.6" /></Border.Effect>
             <DockPanel Margin="12">
 
                 <!-- user + connection state -->
-                <Border DockPanel.Dock="Bottom" Background="{StaticResource Bg2}" CornerRadius="10" Padding="10" Margin="0,10,0,0">
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource Bg2}" CornerRadius="10" Padding="10" Margin="0,10,0,0">
                     <StackPanel>
                         <Button x:Name="UserButton" Style="{StaticResource Ghost}" Padding="0" HorizontalContentAlignment="Left" Click="UserButton_Click"
                                 ToolTip="{core:T Nav.SwitchUser}">
                             <StackPanel Orientation="Horizontal">
-                                <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{StaticResource Bg3}">
+                                <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{DynamicResource Bg3}">
                                     <Grid>
                                         <TextBlock x:Name="UserInitial" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
                                         <Image x:Name="UserImage" Stretch="UniformToFill" />
@@ -81,8 +82,8 @@
                             </StackPanel>
                         </Button>
                         <StackPanel Orientation="Horizontal" Margin="2,10,0,0">
-                            <Ellipse x:Name="OnlineDot" Width="9" Height="9" Fill="{StaticResource Success}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="OnlineText" Margin="8,0,0,0" FontSize="12" Foreground="{StaticResource Fg2}" VerticalAlignment="Center" />
+                            <Ellipse x:Name="OnlineDot" Width="9" Height="9" Fill="{DynamicResource Success}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="OnlineText" Margin="8,0,0,0" FontSize="12" Foreground="{DynamicResource Fg2}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock x:Name="SyncText" Style="{StaticResource Small}" Margin="19,2,0,0" />
                     </StackPanel>
@@ -96,7 +97,7 @@
                         <RadioButton x:Name="NavSearch" Style="{StaticResource Nav}" GroupName="nav" Click="NavSearch_Click">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Search}" /></StackPanel>
                         </RadioButton>
-                        <TextBlock Text="{core:T Nav.Libraries}" Style="{StaticResource Small}" Margin="12,14,0,4" />
+                        <TextBlock x:Name="LibraryNavHeader" Text="{core:T Nav.Libraries}" Style="{StaticResource Small}" Margin="12,14,0,4" />
                         <StackPanel x:Name="LibraryNav" />
                         <TextBlock Text="{core:T Nav.Mine}" Style="{StaticResource Small}" Margin="12,14,0,4" />
                         <RadioButton x:Name="NavFavorites" Style="{StaticResource Nav}" GroupName="nav" Click="NavFavorites_Click">
@@ -115,13 +116,18 @@
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE716;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Sync}" /></StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavDownloads" Style="{StaticResource Nav}" GroupName="nav" Click="NavDownloads_Click">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Downloads}" /><TextBlock x:Name="DownloadBadge" Margin="8,0,0,0" Foreground="{StaticResource Teal}" /></StackPanel>
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Downloads}" /><TextBlock x:Name="DownloadBadge" Margin="8,0,0,0" Foreground="{DynamicResource Teal}" /></StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavStats" Style="{StaticResource Nav}" GroupName="nav" Click="NavStats_Click">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Stats}" /></StackPanel>
                         </RadioButton>
+                        <TextBlock x:Name="PluginNavHeader" Text="{core:T Nav.Plugins}" Style="{StaticResource Small}" Margin="12,14,0,4" Visibility="Collapsed" />
+                        <StackPanel x:Name="PluginNav" />
                         <RadioButton x:Name="NavAdmin" Style="{StaticResource Nav}" GroupName="nav" Click="NavAdmin_Click" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7EF;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Admin}" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavPlugins" Style="{StaticResource Nav}" GroupName="nav" Click="NavPlugins_Click">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEA86;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Plugins}" /></StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" GroupName="nav" Click="NavSettings_Click">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="26" VerticalAlignment="Center" /><TextBlock Text="{core:T Nav.Settings}" /></StackPanel>
@@ -141,7 +147,7 @@
             <Border x:Name="OfflineBanner" Background="#33FFC857" Padding="14,8" Visibility="Collapsed">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{core:T Offline.Retry}" Click="Retry_Click" Padding="10,4" />
-                    <TextBlock x:Name="OfflineBannerText" Text="{core:T Offline.Banner}" Foreground="{StaticResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="OfflineBannerText" Text="{core:T Offline.Banner}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
             <Frame x:Name="ContentFrame" Grid.Row="1" NavigationUIVisibility="Hidden" Focusable="False" />
@@ -152,7 +158,7 @@
         </Grid>
 
         <!-- Full-window overlay for login / profile pick -->
-        <Frame x:Name="OverlayFrame" Grid.RowSpan="2" Panel.ZIndex="60" NavigationUIVisibility="Hidden" Visibility="Collapsed" Background="{StaticResource Bg0}" />
+        <Frame x:Name="OverlayFrame" Grid.RowSpan="2" Panel.ZIndex="60" NavigationUIVisibility="Hidden" Visibility="Collapsed" Background="{DynamicResource Bg0}" />
     </Grid>
 
     <!-- Video player and trailers play right here, above the pages (outside the TV-mode scaling) -->

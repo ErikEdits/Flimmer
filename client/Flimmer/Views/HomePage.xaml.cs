@@ -68,6 +68,7 @@ public partial class HomePage : Page
         }
         if (gen != _gen) return;
         var failed = 0;
+        AddPluginSections(Flimmer.Plugins.HomePosition.Top);
 
         // "My media" (library tiles, like Jellyfin) comes first unless the user moved it
         var saved = prefs.HomeRows.Contains("libraries") ? prefs.HomeRows : new[] { "libraries" }.Concat(prefs.HomeRows).ToList();
@@ -114,6 +115,9 @@ public partial class HomePage : Page
                 Log.Warn($"home row {row}: {ex.Message}");
             }
         }
+        failed += await AddPluginRowsAsync(gen);
+        if (gen != _gen) return;
+        AddPluginSections(Flimmer.Plugins.HomePosition.Bottom);
         if (Rows.Children.Count == 0)
         {
             EmptyText.Text = Loc.T("Home.Empty");
@@ -122,6 +126,49 @@ public partial class HomePage : Page
         if (failed > 0) RetryLater();
         else _retries = 0;
         ShowHero();
+    }
+
+    // ------------------------------------------------------------ plugins
+
+    /// <summary>Rows of plugins: they give Jellyfin IDs, the cards are Flimmer's own.</summary>
+    private async Task<int> AddPluginRowsAsync(int gen)
+    {
+        var failed = 0;
+        foreach (var row in Core.Plugins.PluginRegistry.Of<Core.Plugins.PluginRegistry.HomeRow>())
+        {
+            if (AppState.Api is not { } api) break;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var ids = await Core.Plugins.PluginManager.GuardAsync<IReadOnlyList<string>>(row.Owner, "home row " + row.Title, () => row.Load(cts.Token), Array.Empty<string>());
+            if (gen != _gen) return failed;
+            var wanted = ids.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct().Take(60).ToList();
+            if (wanted.Count == 0) continue;
+            try
+            {
+                var res = await api.GetItemsAsync($"ids={string.Join(',', wanted.Select(Uri.EscapeDataString))}&fields={JellyfinApi.DefaultFields}");
+                if (gen != _gen) return failed;
+                var byId = res.Items.ToDictionary(i => i.Id);
+                var items = wanted.Where(byId.ContainsKey).Select(i => Items.Decorate(byId[i])).ToList();
+                AddRow(row.Title, items, row.Wide);
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                Log.Warn($"home row of plugin {row.Owner}: {ex.Message}");
+            }
+        }
+        return failed;
+    }
+
+    private void AddPluginSections(Flimmer.Plugins.HomePosition where)
+    {
+        foreach (var sec in Core.Plugins.PluginRegistry.Of<Core.Plugins.PluginRegistry.HomeSection>().Where(s => s.Position == where))
+        {
+            var el = Core.Plugins.PluginManager.Guard<FrameworkElement?>(sec.Owner, "home section", () => sec.Create(), null);
+            if (el == null) continue;
+            if (el.Parent is Panel old) old.Children.Remove(el);
+            el.Margin = el.Margin == default ? new Thickness(6, 22, 28, 4) : el.Margin;
+            Rows.Children.Add(el);
+        }
     }
 
     /// <summary>Test hook (UiScript pageinfo): the row titles and the empty text.</summary>
@@ -232,7 +279,7 @@ public partial class HomePage : Page
 
     private void ShowHero()
     {
-        if (_heroPool.Count == 0) { Hero.Visibility = Visibility.Collapsed; return; }
+        if (_heroPool.Count == 0 || Core.Plugins.PluginRegistry.IsHidden("home.hero")) { Hero.Visibility = Visibility.Collapsed; return; }
         _hero = _heroPool[Random.Shared.Next(_heroPool.Count)];
         Hero.Visibility = Visibility.Visible;
         Img.SetUrl(HeroImage, _hero.BackdropUrl);

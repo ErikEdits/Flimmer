@@ -110,18 +110,51 @@ zeigt das Plugin sie über Jellyfin an, ohne dass du einen Port freigibst.
 Für den Flimmer-Client wird es nicht gebraucht. Anleitung: [server-plugin/werkzeuge/README.md](server-plugin/werkzeuge/README.md)
 und im [Wiki](https://github.com/ErikEdits/Flimmer/wiki/Plugin-Flimmer-Werkzeuge).
 
+## Plugins für Flimmer
+
+Flimmer selbst lässt sich ab Version 0.4.0 mit Plugins erweitern (nicht zu verwechseln mit den Jellyfin-Plugins oben,
+die auf dem Server laufen). Ein Flimmer-Plugin kann fast alles umbauen: eigene Seiten und Knöpfe, Reihen auf der
+Startseite, Einträge im Rechtsklick-Menü, Farben, Texte und Logo, ganze Seiten ersetzen, Teile ausblenden und den
+Player steuern.
+
+- **Installieren:** links im Menü **Plugins** → **Plugin-Datei installieren** (oder die Datei auf die Seite ziehen).
+- **Aus einer Plugin-Liste:** unter **Plugins → Repositorys** die Adresse einer Liste eintragen, so wie bei Jellyfin.
+  Dann stehen die Plugins unter **Katalog** und Flimmer meldet Updates. Es ist keine Liste voreingestellt.
+- **Sicherheit:** Plugins laufen mit denselben Rechten wie Flimmer. Vor dem Installieren zeigt Flimmer, was ein Plugin
+  darf (Zugriff auf den Server, Player steuern). Pakete aus einer Liste brauchen eine Prüfsumme, sonst installiert
+  Flimmer nichts. Stürzt Flimmer beim Start eines Plugins ab, ist genau dieses Plugin beim nächsten Start aus.
+  `Flimmer.exe --ohne-plugins` startet ohne Plugins.
+
+Eigene Plugins bauen: Anleitung, Vorlage und sechs Beispiele stehen im
+[Flimmer-SDK](https://github.com/ErikEdits/Flimmer-SDK). Die Schnittstelle liegt in `client\Flimmer.Plugins`.
+
 ## Ordner
 
 | Ordner | Inhalt |
 |---|---|
 | `client\Flimmer` | der Windows-Client |
+| `client\Flimmer.Plugins` | die Schnittstelle für Plugins (MIT-Lizenz, auch im Flimmer-SDK) |
 | `client\third_party\mpv` | `libmpv-2.dll` (Player, shinchiro-Build 20261210, 123 MB – nicht ins Git) |
 | `server-plugin` | Jellyfin-Plugins „Flimmer Companion“ und „Flimmer Werkzeuge“ (`Jellyfin.Plugin.FlimmerTools`) + `manifest.json` fürs Repository |
 | `test` | eigener Test-Jellyfin (Port 8198) + Testvideos + Selbsttests |
 
 ## Lizenz
 
-Der Code steht unter der MIT-Lizenz (siehe `LICENSE`).
+Flimmer steht ab Version 0.4.0 unter der **Apache-Lizenz 2.0** (siehe `LICENSE` und `NOTICE`).
+Versionen bis 0.3.5 sind unter der MIT-Lizenz erschienen und bleiben es.
+
+Du darfst Flimmer frei benutzen, verändern, weitergeben und auch verkaufen, zum Beispiel als eigene
+Streaming-Plattform mit Abo. Dafür gilt:
+
+- Die Datei `NOTICE` muss mitgeliefert werden. Darin steht, dass die Software auf Flimmer von ErikEdits basiert.
+  Am besten steht das auch sichtbar in der App, zum Beispiel unter *Einstellungen → Info* (`Branding.BasedOn`).
+- `LICENSE` muss mitgeliefert werden, und geänderte Dateien müssen als geändert erkennbar sein.
+- Der Name „Flimmer“ und das Logo gehören nicht zur Lizenz. Eine veränderte Version braucht einen eigenen Namen.
+
+Wie man Flimmer zur eigenen Plattform umbaut, steht im [Flimmer-SDK](https://github.com/ErikEdits/Flimmer-SDK)
+(`docs/06-eigene-plattform.md`). Die Plugin-Schnittstelle `client/Flimmer.Plugins` steht unter der MIT-Lizenz,
+damit Plugins jede Lizenz haben dürfen.
+
 `libmpv-2.dll` wird nicht mitgeliefert, sie hat ihre eigene Lizenz (mpv: GPL/LGPL).
 Das Plugin „Flimmer Werkzeuge“ enthält [xterm.js](https://github.com/xtermjs/xterm.js) (MIT).
 Zum Bauen lädst du sie von <https://github.com/shinchiro/mpv-winbuild-cmake/releases> (`mpv-dev-x86_64-*.7z`)
@@ -154,6 +187,13 @@ Dieser Test läuft in drei Phasen:
 
 Er benutzt das Wegwerf-Profil `test\client-home`.
 
+Plugins prüft ein eigener Test, ganz ohne Server:
+
+```powershell
+python -I test\plugin_test.py          # baut die Beispiele aus ..\flimmer-sdk, installiert, startet, schaltet ab, Updates, Katalog, Absturz, Start ohne Plugins
+python -I test\plugin_test.py --ui     # dazu Bilder der Plugin-Seiten (braucht das Profil aus client_selftest.py und den Test-Server)
+```
+
 Die Oberfläche mit Test-Profil direkt auf einer Seite öffnen (nur wenn `FLIMMER_HOME` gesetzt ist):
 `FLIMMER_DEBUG_PAGE` = `search`, `downloads`, `settings`, `calendar`, `stats`, `admin`, `music`, `details:Name`, `play:Name`, `mini:Name`, `playmusic:Album`, `nowplaying:Album|queue/lyrics/eq`, `photos[:timeline]`, `photo:Name`, `book:Name`, `read:Name`, `livetv[:guide/recordings/timers]`, `tvprogram`, `podcasts`, `podcast:Feed-Adresse` oder `sync`.
 
@@ -162,7 +202,7 @@ Ohne sichtbares Fenster prüfen: `FLIMMER_OFFSCREEN=1` legt das Fenster außerha
 Testmusik (erfundene Namen, reine Testtöne) erzeugt `python -I test\make_media.py --music`; Fotos, Bücher, Live-TV-Sender und einen Test-Podcast erzeugt `--extra`. Eine neue Bibliothek auf einem bestehenden Test-Server legt `python -I test\jf_test.py libraries` an.
 Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_test.py streams-start` (Port 8199), danach einmal `python -I test\jf_test.py livetv`.
 
-## Was der Client kann (Stand 0.3.5)
+## Was der Client kann (Stand 0.4.0)
 
 - **Anmelden:**
   - Server im Heimnetz finden (UDP), Anmeldung per Passwort oder Quick Connect
@@ -235,13 +275,13 @@ Live-TV und Podcast kommen von einem kleinen lokalen Server: `python -I test\jf_
   - Benachrichtigungen bei neuen Folgen, Start mit Windows im Hintergrund
   - Tray-Symbol (Schließen mit X lässt Flimmer im Tray weiterlaufen, Minimieren bleibt in der Taskleiste), Controller-Steuerung, TV-Modus (F11)
   - Deutsch/Englisch
+- **Plugins** (ab 0.4.0): Plugins aus einer Datei oder aus Plugin-Listen (Repositorys), mit Katalog, Updates,
+  Einstellungsseiten, Schutz vor Abstürzen und Start ohne Plugins
 
 ## Datenschutz
 
 - Die Podcast-Suche fragt das öffentliche Apple-Podcast-Verzeichnis (`itunes.apple.com`) mit dem Suchwort ab. Wer eine RSS-Adresse direkt einfügt, braucht die Suche nicht.
 - Beim Abspielen auf einem Gerät öffnet Flimmer einen kleinen Webserver im Heimnetz. Jede Adresse enthält einen zufälligen Schlüssel, nur das gewählte Gerät bekommt ihn.
 - Podcast-Feeds und -Folgen lädt Flimmer direkt von der Adresse des Podcasts, nicht über den Jellyfin-Server.
-
-## Noch offen
-
-- Erweiterungen (Plugin-System)
+- Plugin-Listen fragt Flimmer nur ab, wenn du selbst eine eingetragen hast (beim Start einmal, um Updates zu melden).
+  Was ein installiertes Plugin ins Internet schickt, entscheidet das Plugin.

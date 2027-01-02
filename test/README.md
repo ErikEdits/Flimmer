@@ -3,7 +3,7 @@
 Ein **eigener** Jellyfin nur zum Testen: Port **8198**, alle Daten in `test\jf-data`.
 Der echte Jellyfin-Server (Port 8096, `C:\ProgramData\Jellyfin\Server`) wird nie angefasst.
 
-Alle Befehle im Ordner `Desktop\flimmer` ausführen.
+Alle Befehle im Ordner `Desktop\Flimmer\flimmer` ausführen.
 
 ## Starten / Stoppen
 

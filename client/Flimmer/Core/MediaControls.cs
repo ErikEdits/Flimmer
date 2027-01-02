@@ -64,7 +64,7 @@ public static class MediaControls
         {
             var u = _smtc.DisplayUpdater;
             u.ClearAll();
-            u.AppMediaId = "Flimmer";
+            u.AppMediaId = Branding.AppName;
             if (owner == "music")
             {
                 u.Type = MediaPlaybackType.Music;

@@ -19,7 +19,7 @@ public sealed class Tray : IDisposable
         _icon = new WinForms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(iconStream),
-            Text = "Flimmer",
+            Text = Branding.AppName,
             Visible = true,
             ContextMenuStrip = new WinForms.ContextMenuStrip(),
         };
@@ -68,8 +68,8 @@ public static class Autostart
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey);
             var exe = Environment.ProcessPath;
-            if (on && exe != null) key.SetValue("Flimmer", $"\"{exe}\" --background");
-            else if (key.GetValue("Flimmer") != null) key.DeleteValue("Flimmer");
+            if (on && exe != null) key.SetValue(Branding.AppName, $"\"{exe}\" --background");
+            else if (key.GetValue(Branding.AppName) != null) key.DeleteValue(Branding.AppName);
         }
         catch (Exception ex) { Log.Warn("autostart: " + ex.Message); }
     }
@@ -78,7 +78,7 @@ public static class Autostart
 /// <summary>Second start of the exe brings the running window to the front.</summary>
 public static class SingleInstance
 {
-    private static string PipeName => "Flimmer.Activate." + Environment.UserName;
+    private static string PipeName => Branding.AppName + ".Activate." + Environment.UserName;
 
     public static void SignalExisting()
     {

@@ -192,6 +192,12 @@ public sealed class SettingsPage : SimplePage
         Number(ge, Loc.T("Set.CacheSize"), D.ImageCacheMb, 100, 5000, 100, "MB", v => { D.ImageCacheMb = (int)v; SaveDevice(); });
         Action(ge, string.Format(Loc.T("Set.CacheUsed"), ImageCache.SizeBytes() / 1024 / 1024), Loc.T("Set.CacheClear"), () => { ImageCache.Clear(); Dialogs.Info(Loc.T("Set.CacheCleared")); });
 
+        // Plugins
+        var plg = Section(Loc.T("Set.Plugins"));
+        var plugins = Core.Plugins.PluginManager.Plugins;
+        Action(plg, string.Format(Loc.T("Set.PluginsCount"), plugins.Count, plugins.Count(p => p.Status == Core.Plugins.PluginStatus.Running)),
+            Loc.T("Set.PluginsManage"), () => Nav.Go(new PluginsPage()), Loc.T("Plg.Intro"));
+
         // Keys
         var keys = Section(Loc.T("Set.Keys"));
         Muted(Loc.T("Set.KeysHint"), keys);
@@ -250,7 +256,10 @@ public sealed class SettingsPage : SimplePage
 
         // Info
         var info = Section(Loc.T("Set.Info"));
-        Row(info, "Flimmer " + JellyfinApi.ClientVersion, new TextBlock { Text = Mpv.IsAvailable() ? "mpv ✓" : "mpv ✗", Foreground = B("Fg3") });
+        Row(info, $"{Branding.AppName} {JellyfinApi.ClientVersion} · {string.Format(Loc.T("Set.MadeBy"), Branding.Creator)}", new TextBlock { Text = Mpv.IsAvailable() ? "mpv ✓" : "mpv ✗", Foreground = B("Fg3") },
+            string.IsNullOrEmpty(Branding.BasedOn) ? null : Branding.BasedOn);
+        Row(info, Loc.T("Set.License"), new TextBlock { Text = Loc.T("Set.LicenseText"), Foreground = B("Fg3") });
+        Action(info, Loc.T("Set.Source"), Loc.T("Set.Open"), () => Process.Start(new ProcessStartInfo(Branding.Website) { UseShellExecute = true }), Branding.Website);
         Row(info, Loc.T("Set.Plugin"), new TextBlock
         {
             Text = AppState.Plugin != null ? $"Flimmer Companion {AppState.Plugin.Version} ✓" : Loc.T("Set.PluginMissing"),

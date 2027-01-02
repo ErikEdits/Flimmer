@@ -12,7 +12,7 @@
     <RootNamespace>Flimmer</RootNamespace>
     <AssemblyName>Flimmer</AssemblyName>
     <ApplicationIcon>Assets\flimmer.ico</ApplicationIcon>
-    <Version>0.3.5</Version>
+    <Version>0.4.0</Version>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
     <Product>Flimmer</Product>
     <Company>ErikEdits</Company>
@@ -26,6 +26,11 @@
     <!-- WPF and WinForms both define Application, MessageBox, ...; only WinForms' tray icon is used. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the interface plugins are built against (also shipped to plugin developers in the Flimmer-SDK repo) -->
+    <ProjectReference Include="..\Flimmer.Plugins\Flimmer.Plugins.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,6 @@
 using System.Text;
 using Flimmer.Player;
+using Flimmer.Views;
 
 namespace Flimmer.Core;
 
@@ -28,13 +29,20 @@ public static partial class SelfTest
                 case "online": await OnlineAsync(); break;
                 case "offline": await OfflineAsync(); break;
                 case "sync": await SyncAsync(); break;
+                case "plugins": await PluginsAsync(); break;
+                case "plugins2": await Plugins2Async(); break;
+                case "plugins-crash": await PluginsCrashAsync(); break;
+                case "plugins-safe": await PluginsSafeAsync(); break;
+                case "plugins-crash-start": PluginsPage.InstallFile(Path.Combine(Environment.GetEnvironmentVariable("FLIMMER_TEST_PLUGINS") ?? "", "flimmer.test.absturz_1.0.0.flimmer-plugin"), ask: false); break;
                 case "pdf": var r = await Views.BookReader.ProbePagesAsync(Environment.GetEnvironmentVariable("FLIMMER_TESTFILE")!); Check("pages", r.pages > 0, r.pages.ToString()); break;
                 default: Check("phase", false, phase); break;
             }
         }
         catch (Exception ex)
         {
-            Check("exception", false, ex.GetType().Name + ": " + ex.Message);
+            var msg = ex.GetType().Name + ": " + ex.Message;
+            for (var inner = ex.InnerException; inner != null; inner = inner.InnerException) msg += " → " + inner.GetType().Name + ": " + inner.Message;
+            Check("exception", false, msg);
             Log.Error("selftest", ex);
         }
         DownloadManager.Stop();

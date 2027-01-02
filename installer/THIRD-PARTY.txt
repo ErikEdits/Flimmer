@@ -1,6 +1,8 @@
 Flimmer – Drittanbieter-Komponenten / third-party components
 
-Flimmer itself: MIT License, https://github.com/ErikEdits/Flimmer
+Flimmer itself: Apache License 2.0 (see LICENSE and NOTICE), https://github.com/ErikEdits/Flimmer
+  Versions up to 0.3.5 were released under the MIT License.
+Flimmer.Plugins.dll (plugin interface) and the Flimmer-SDK: MIT License, https://github.com/ErikEdits/Flimmer-SDK
 
 mpv / libmpv-2.dll
   Build: shinchiro mpv-winbuild-cmake (x86_64), https://github.com/shinchiro/mpv-winbuild-cmake

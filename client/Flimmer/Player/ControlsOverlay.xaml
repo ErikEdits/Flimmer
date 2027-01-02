@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:Flimmer.Core"
         WindowStyle="None" AllowsTransparency="True" Background="#01000000" ShowInTaskbar="False"
-        ResizeMode="NoResize" Foreground="{StaticResource Fg}" Focusable="True"
+        ResizeMode="NoResize" Foreground="{DynamicResource Fg}" Focusable="True"
         UseLayoutRounding="True">
     <Window.Resources>
         <Style TargetType="Button" x:Key="PBtn" BasedOn="{StaticResource Icon}">
@@ -56,11 +56,11 @@
         <!-- Next episode card -->
         <Border x:Name="NextCard" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,40,140" Background="#E616131F" CornerRadius="12" Padding="12" Visibility="Collapsed" Width="400">
             <DockPanel>
-                <Border Width="150" Height="84" CornerRadius="6" ClipToBounds="True" Background="{StaticResource Bg3}">
+                <Border Width="150" Height="84" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Bg3}">
                     <Image x:Name="NextImage" Stretch="UniformToFill" />
                 </Border>
                 <StackPanel Margin="12,0,0,0">
-                    <TextBlock x:Name="NextCountdown" Foreground="{StaticResource Accent}" FontSize="13" FontWeight="SemiBold" />
+                    <TextBlock x:Name="NextCountdown" Foreground="{DynamicResource Accent}" FontSize="13" FontWeight="SemiBold" />
                     <TextBlock x:Name="NextTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Style="{StaticResource Primary}" Content="{core:T Player.PlayNow}" Padding="12,5" Click="NextNow_Click" />
@@ -95,7 +95,7 @@
                       MouseLeftButtonDown="Seek_MouseDown" MouseMove="Seek_MouseMove" MouseLeftButtonUp="Seek_MouseUp" MouseLeave="Seek_MouseLeave">
                     <Border Height="5" CornerRadius="2.5" Background="#44FFFFFF" VerticalAlignment="Center" />
                     <Border x:Name="BufferBar" Height="5" CornerRadius="2.5" Background="#77FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
-                    <Border x:Name="PlayedBar" Height="5" CornerRadius="2.5" Background="{StaticResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
+                    <Border x:Name="PlayedBar" Height="5" CornerRadius="2.5" Background="{DynamicResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
                     <Canvas x:Name="SegmentMarks" IsHitTestVisible="False" />
                     <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </Grid>
@@ -112,6 +112,7 @@
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <TextBlock x:Name="EndsText" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13" Foreground="#BBFFFFFF" />
+                        <StackPanel x:Name="PluginButtons" Orientation="Horizontal" />
                         <Button x:Name="AudioButton" Style="{StaticResource PBtn}" Content="&#xE8D6;" Click="Audio_Click" ToolTip="{core:T Player.Audio}" />
                         <Button x:Name="SubButton" Style="{StaticResource PBtn}" Content="&#xE7F0;" Click="Subs_Click" ToolTip="{core:T Player.Subtitles}" />
                         <Button x:Name="SettingsButton" Style="{StaticResource PBtn}" Content="&#xE713;" Click="Settings_Click" ToolTip="{core:T Player.Settings}" />

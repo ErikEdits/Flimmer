@@ -82,7 +82,7 @@ public static class Podcasts
     private static HttpClient CreateHttp()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd($"Flimmer/{JellyfinApi.ClientVersion} (podcast client)");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd($"{Branding.AppName}/{JellyfinApi.ClientVersion} (podcast client)");
         return h;
     }
 

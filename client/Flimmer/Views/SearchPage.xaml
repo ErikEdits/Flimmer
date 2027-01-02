@@ -1,4 +1,4 @@
-<Page x:Class="Flimmer.Views.SearchPage" Foreground="{StaticResource Fg}"
+<Page x:Class="Flimmer.Views.SearchPage" Foreground="{DynamicResource Fg}"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:core="clr-namespace:Flimmer.Core">
@@ -7,7 +7,7 @@
             <TextBlock Text="{core:T Nav.Search}" Style="{StaticResource H1}" />
             <Grid Margin="0,14,0,0" MaxWidth="700" HorizontalAlignment="Left">
                 <TextBox x:Name="Box" FontSize="18" Padding="40,10,10,10" Width="700" TextChanged="Box_TextChanged" />
-                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Fg3}" IsHitTestVisible="False" />
+                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Fg3}" IsHitTestVisible="False" />
             </Grid>
             <TextBlock x:Name="Hint" Text="{core:T Search.Hint}" Style="{StaticResource Small}" Margin="0,8,0,0" />
         </StackPanel>

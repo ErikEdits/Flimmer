@@ -12,7 +12,13 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        _single = new Mutex(true, "Flimmer.SingleInstance." + Environment.UserName, out var first);
+        _single = new Mutex(true, Branding.AppName + ".SingleInstance." + Environment.UserName, out var first);
+        if (!first && e.Args.Contains("--neustart"))
+        {
+            // restart from the plugin page: the old Flimmer is still closing
+            try { first = _single.WaitOne(TimeSpan.FromSeconds(20)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first && Environment.GetEnvironmentVariable("FLIMMER_HOME") == null)
         {
             SingleInstance.SignalExisting();
@@ -31,11 +37,13 @@ public partial class App : Application
         Log.Info($"Flimmer {JellyfinApi.ClientVersion} starting, data {Paths.Root}");
         if (e.Args.Length >= 2 && e.Args[0] == "--selftest")
         {
+            if (e.Args[1].StartsWith("plugins")) Core.Plugins.PluginManager.Init(e.Args);
             var phase = e.Args[1];
             Dispatcher.BeginInvoke(async () =>
             {
                 var code = await SelfTest.RunAsync(phase);
                 // same clean-up as a normal exit
+                Core.Plugins.PluginManager.StopAll();
                 DownloadManager.Stop();
                 ServerSocket.Stop();
                 Flimmer.Player.MusicPlayer.Shutdown();
@@ -45,6 +53,8 @@ public partial class App : Application
             return;
         }
         UiScale.Instance.PosterWidth = AppState.Device.PosterSize;
+        // plugins start before the window is built: their colours, texts and pages are there from the beginning
+        Core.Plugins.PluginManager.Init(e.Args);
         _ = Task.Run(() => ImageCache.Trim((long)AppState.Device.ImageCacheMb * 1024 * 1024));
 
         var win = new MainWindow();
@@ -70,17 +80,40 @@ public partial class App : Application
         Log.Error("UI exception", e.Exception);
         e.Handled = true;
         var msg = e.Exception is ApiException api ? api.Message : Loc.T("Err.Unexpected") + "\n\n" + e.Exception.Message;
-        MessageBox.Show(msg, "Flimmer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        MessageBox.Show(msg, Branding.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     public static void Quit()
     {
+        Core.Plugins.PluginManager.StopAll();
         DownloadManager.Stop();
         ServerSocket.Stop();
         Flimmer.Player.MusicPlayer.Shutdown();
         Tray?.Dispose();
         _ = DiscordRpc.ClearAsync();
         Current.Shutdown();
+    }
+
+    /// <summary>Starts Flimmer again (plugin updates). The new process waits until this one has ended.</summary>
+    public static void Restart()
+    {
+        var exe = Environment.ProcessPath;
+        if (exe == null) return;
+        Log.Info("restart requested");
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+            psi.ArgumentList.Add("--neustart");
+            System.Diagnostics.Process.Start(psi);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("restart: " + ex.Message);
+            return;
+        }
+        try { ((App)Current)._single?.ReleaseMutex(); } catch (ApplicationException) { } // not owned (test profile)
+        if (Current.MainWindow is MainWindow w) w.Quit();
+        else Quit();
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]

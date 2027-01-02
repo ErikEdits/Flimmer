@@ -115,6 +115,8 @@ public sealed class PlayerView : Grid
                 SyncPlay.Notice += OnSyncNotice;
             }
             _ui = new ControlsOverlay(this, _win);
+            AddPluginButtons();
+            Core.Plugins.PluginRegistry.Changed += OnPluginsChanged;
             SyncOverlay();
             _ui.Show();
             _ui.Activate();
@@ -183,6 +185,11 @@ public sealed class PlayerView : Grid
         m.SetOption("screenshot-template", "%F_%P");
         m.SetOption("speed", p.DefaultSpeed.ToString(CultureInfo.InvariantCulture));
         if (Environment.GetEnvironmentVariable("FLIMMER_SILENT") == "1") m.SetOption("ao", "null"); // tests: no sound
+        foreach (var o in Core.Plugins.PluginRegistry.Of<Core.Plugins.PluginRegistry.MpvOption>())
+        {
+            try { m.SetOption(o.Name, o.Value); Log.Info($"mpv option from plugin {o.Owner}: {o.Name}={o.Value}"); }
+            catch (Exception ex) { Log.Warn($"mpv option from plugin {o.Owner} ({o.Name}): {ex.Message}"); }
+        }
         m.LogMessage += OnMpvLog;
         m.Initialize();
         m.RequestLogMessages("warn");
@@ -1243,6 +1250,57 @@ public sealed class PlayerView : Grid
 
     private void HideBuffer() => _ui.BufferPanel.Visibility = Visibility.Collapsed;
 
+    // ------------------------------------------------------------ plugins
+
+    private void OnPluginsChanged(Type t)
+    {
+        if (t == typeof(Core.Plugins.PluginRegistry.Button)) Dispatcher.BeginInvoke(AddPluginButtons);
+    }
+
+    private void AddPluginButtons()
+    {
+        if (_ui == null) return;
+        _ui.PluginButtons.Children.Clear();
+        foreach (var b in Core.Plugins.PluginRegistry.Of<Core.Plugins.PluginRegistry.Button>().Where(b => b.InPlayer))
+        {
+            var reg = b;
+            var btn = new System.Windows.Controls.Button { Content = b.Icon, ToolTip = b.ToolTip, Style = (Style)_ui.FindResource("PBtn") };
+            btn.Click += (_, _) => Core.Plugins.PluginManager.Guard(reg.Owner, "player button", () => reg.Click(btn), tellUser: true);
+            _ui.PluginButtons.Children.Add(btn);
+        }
+    }
+
+    internal bool PluginCommand(string[] args)
+    {
+        if (_mpv == null || _closing) return false;
+        _mpv.Command(args);
+        return true;
+    }
+
+    internal string? PluginGet(string name) => _mpv == null || _closing ? null : _mpv.Get(name);
+
+    internal bool PluginSet(string name, string value)
+    {
+        if (_mpv == null || _closing) return false;
+        _mpv.Set(name, value);
+        return true;
+    }
+
+    internal void PluginPause(bool pause)
+    {
+        if (_mpv == null || _closing || _paused == pause) return;
+        TogglePause();
+    }
+
+    internal void PluginOsd(string text) { if (_ui != null && !_closing) ShowOsd(text); }
+
+    private void RaisePluginEvent(string kind, bool finished = false)
+    {
+        if (_entry == null) return;
+        try { Core.Plugins.PluginPlayback.Raise(kind, Current, _pos, _dur, _paused && !_prebuffering, _entry.IsLive, _entry.IsLocal, finished); }
+        catch (Exception ex) { Log.Warn("plugin playback event: " + ex.Message); }
+    }
+
     private void ShowOsd(string text)
     {
         _ui.OsdText.Text = text;
@@ -1303,6 +1361,7 @@ public sealed class PlayerView : Grid
     {
         _sessionStartUtc = DateTime.UtcNow;
         _lastReport = DateTime.UtcNow;
+        RaisePluginEvent("start");
         await UpdateDiscordAsync();
         if (!AppState.IsOnline || AppState.Api == null) return;
         try { await AppState.Api.ReportStartAsync(ProgressBody()); }
@@ -1312,6 +1371,7 @@ public sealed class PlayerView : Grid
     private async Task ReportProgressAsync(string evt)
     {
         var posTicks = (long)(_pos * TimeSpan.TicksPerSecond);
+        RaisePluginEvent("progress");
         if (_entry?.IsLocal == true) OfflineStore.RecordProgress(Current.Id, posTicks, false, dirty: !AppState.IsOnline);
         if (!AppState.IsOnline || AppState.Api == null) return;
         try { await AppState.Api.ReportProgressAsync(ProgressBody(evt)); }
@@ -1327,6 +1387,7 @@ public sealed class PlayerView : Grid
         var posTicks = (long)(_pos * TimeSpan.TicksPerSecond);
         if (_entry.IsLive)
         {
+            RaisePluginEvent("stop");
             // live TV: only tell the server, so it closes the tuner; nothing to remember
             if (AppState.IsOnline && AppState.Api != null)
             {
@@ -1337,6 +1398,7 @@ public sealed class PlayerView : Grid
         }
         var runtime = item.RunTimeTicks ?? (long)(_dur * TimeSpan.TicksPerSecond);
         var played = _eof || (runtime > 0 && posTicks >= runtime * 0.9);
+        RaisePluginEvent("stop", played);
         var sent = false;
         if (AppState.IsOnline && AppState.Api != null)
         {
@@ -1388,6 +1450,7 @@ public sealed class PlayerView : Grid
         SyncPlay.ChatReceived -= OnSyncChat;
         SyncPlay.Notice -= OnSyncNotice;
         DiscordRpc.PosterReady -= OnPosterReady;
+        Core.Plugins.PluginRegistry.Changed -= OnPluginsChanged;
         Log.Info($"Player closed at {_pos:0} s");
         _tick.Stop();
         _hide.Stop();

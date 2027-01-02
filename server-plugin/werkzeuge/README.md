@@ -154,7 +154,7 @@ Sehr ungewöhnlich gebaute Seiten können Fehler zeigen. Dann hilft oft **In neu
 
 ## Lizenz
 
-Code: MIT, wie das ganze Flimmer-Repository.
+Code: Apache 2.0, wie das ganze Flimmer-Repository (Version 1.0.2.0 und älter: MIT).
 Die Konsole im Browser nutzt [xterm.js](https://github.com/xtermjs/xterm.js) (MIT, siehe `Assets/LICENSE-xterm.txt` im Projekt).
 
 ## Bauen

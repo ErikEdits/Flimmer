@@ -16,7 +16,7 @@ public sealed class ApiException : Exception
 /// <summary>Thin typed client for the Jellyfin REST API (plus the Flimmer Companion plugin endpoints).</summary>
 public sealed class JellyfinApi : IDisposable
 {
-    public const string ClientName = "Flimmer";
+    public const string ClientName = Branding.AppName;
     public static readonly string ClientVersion = typeof(JellyfinApi).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
 
     private readonly HttpClient _http;
@@ -104,6 +104,13 @@ public sealed class JellyfinApi : IDisposable
         if (res.StatusCode == HttpStatusCode.NoContent || res.Content.Headers.ContentLength == 0) return default;
         var text = await res.Content.ReadAsStringAsync(ct);
         return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<T>(text, Json.Options);
+    }
+
+    /// <summary>POST with the answer as text (plugins: the answer may be anything).</summary>
+    public async Task<string> PostStringAsync(string path, JsonNode? body, CancellationToken ct = default)
+    {
+        using var res = await SendAsync(Req(HttpMethod.Post, path, (object?)body ?? new { }), ct);
+        return await res.Content.ReadAsStringAsync(ct);
     }
 
     public async Task PostAsync(string path, object? body = null, CancellationToken ct = default)
@@ -493,7 +500,7 @@ public static class DeviceProfiles
     /// <summary>mpv plays nearly everything, so direct play is allowed for all containers/codecs; transcoding falls back to HLS h264/hevc.</summary>
     public static object Mpv(long maxBitrate) => new
     {
-        Name = "Flimmer (mpv)",
+        Name = Branding.AppName + " (mpv)",
         MaxStreamingBitrate = maxBitrate,
         MaxStaticBitrate = 1_000_000_000,
         MusicStreamingTranscodingBitrate = 320_000,

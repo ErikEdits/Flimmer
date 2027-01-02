@@ -18,10 +18,17 @@ public static partial class Loc
         Thread.CurrentThread.CurrentUICulture = Culture;
     }
 
+    /// <summary>Texts replaced by plugins (IPluginUi.SetText).</summary>
+    private static Dictionary<string, string> _overrides = new();
+
+    public static void SetOverrides(Dictionary<string, string> map) => _overrides = map;
+
     public static string T(string key) =>
-        _active.TryGetValue(key, out var v) ? v
+        _overrides.TryGetValue(key, out var o) ? o
+        : _active.TryGetValue(key, out var v) ? v
         : (_active == En ? En2 : De2).TryGetValue(key, out var v2) ? v2
-        : De.TryGetValue(key, out var d) ? d : De2.TryGetValue(key, out var d2) ? d2 : key;
+        : (_active == En ? En3 : De3).TryGetValue(key, out var v3) ? v3
+        : De.TryGetValue(key, out var d) ? d : De2.TryGetValue(key, out var d2) ? d2 : De3.TryGetValue(key, out var d3) ? d3 : key;
 
     private static readonly Dictionary<string, string> De = new()
     {
